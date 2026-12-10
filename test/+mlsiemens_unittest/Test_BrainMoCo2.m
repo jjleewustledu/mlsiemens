@@ -87,6 +87,30 @@ classdef Test_BrainMoCo2 < matlab.unittest.TestCase
             this.verifyTrue(isfolder(s.mlsiemens_path))
         end
 
+        function test_create_iteration_series_dry_run(this)
+            % the plan only:  one arm per (iter, psf), tags as delivered, nothing reconstructed
+            lm = fullfile(this.tmp, "sub-1", "ses-1", "lm-co");
+            mkdir(lm);
+
+            report = mlsiemens.BrainMoCo2.create_iteration_series(lm, dry_run=true);
+
+            this.verifyEqual(height(report), 6)
+            this.verifyEqual(report.iter', [4 8 16 4 8 16])
+            this.verifyEqual(report.psf', [1 1 1 0 0 0])
+            this.verifyEqual(report.tag(1), "-i04p1-static")
+            this.verifyEqual(report.tag(end), "-i16p0-static")
+            this.verifyTrue(all(report.status == "not_run"))     % not "built":  nothing ran
+            this.verifyEmpty(setdiff(mybasename(mglob(fullfile(this.tmp, "sub-1", "ses-1", "*"))), "lm-co"))
+
+            report = mlsiemens.BrainMoCo2.create_iteration_series(lm, iters=[2 32], psfs=1, dry_run=true);
+            this.verifyEqual(report.tag', ["-i02p1-static", "-i32p1-static"])
+
+            this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series(lm, psfs=2, dry_run=true), ...
+                "mlsiemens:ValueError")
+            this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series(this.tmp, dry_run=true), ...
+                "mlsiemens:ValueError")
+        end
+
         function test_move_own_output_none(this)
             ses = fullfile(this.tmp, "sub-1", "ses-1");
             mkdir(fullfile(ses, "lm-start2"));

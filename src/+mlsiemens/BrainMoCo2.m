@@ -1591,6 +1591,116 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             end
         end
 
+        function report = create_iteration_series(source_lm_path, opts)
+            %% Reconstructs one scan at several iteration counts, with PSF modelling on and off,
+            %  everything else as in production (TOF, 5 subsets, zoom 2 at res 440, no post-filter,
+            %  absolute scatter), so that effective resolution and its convergence can be measured
+            %  on vessels of a human scan, e.g., a [15O]CO scan.
+            %
+            %  For each (iter, psf) it calls create_simple() with tag "-i<II>p<P>-static", e.g.,
+            %  "-i08p1-static", and frames opts.taus starting at opts.time_delay.  Each arm copies
+            %  the listmode to <source_lm_path><tag><start> and leaves products named
+            %  *_trc-<tracer>_proc-delay0-BrainMoCo2-createNiftiStatic-<tag>.nii.gz and
+            %  *-createNiftiSimple-<tag>.nii.gz.  Arms run in sequence; one e7 recon uses the host.
+            %
+            %  opts.iters:  iteration counts; 4 is production.
+            %  opts.psfs:  1 = PSF modelling (production), 0 = none.
+            %  opts.taus:  frame durations in s; the default is one 290-s frame.  The listmode
+            %      must span time_delay + sum(taus).
+            %  opts.deliver:  afterwards, deliver_products() gathers NIfTI, json and log into pet/.
+            %  opts.clean:  afterwards, build_clean() removes the listmode copies made per arm.
+            %  opts.nifti_only:  skip e7; rebuild NIfTI products from existing e7 images.
+            %  opts.dry_run:  return the plan and reconstruct nothing.
+            %
+            %  Returns report, a table with one row per arm:  iter, psf, tag, status, message,
+            %  seconds.  status is "not_run" (dry run, or the loop never reached the arm),
+            %  "built" or "failed"; a failed arm does not stop the others.  Errors if no arm
+            %  was built.
+
+            arguments
+                source_lm_path {mustBeFolder}
+                opts.tracer {mustBeTextScalar} = "co"
+                opts.iters double {mustBeInteger, mustBePositive} = [4 8 16]
+                opts.psfs double {mustBeInteger} = [1 0]
+                opts.taus double {mustBeInteger, mustBePositive} = 290
+                opts.time_delay double {mustBeInteger, mustBeNonnegative} = 0
+                opts.res {mustBeInteger} = 440
+                opts.deliver logical = true
+                opts.clean logical = false
+                opts.nifti_only logical = false
+                opts.dry_run logical = false
+            end
+            import mlsiemens.BrainMoCo2
+            if ~all(ismember(opts.psfs, [0 1]))
+                error("mlsiemens:ValueError", "%s: opts.psfs must be 0 or 1", stackstr())
+            end
+            ss = split(string(source_lm_path), filesep);
+            sub = ss(contains(ss, "sub-"));
+            ses = ss(contains(ss, "ses-"));
+            if ~isscalar(sub) || ~isscalar(ses)
+                error("mlsiemens:ValueError", ...
+                    "%s: source_lm_path needs one sub-* and one ses-* folder", stackstr())
+            end
+
+            [I, P] = ndgrid(unique(opts.iters, "stable"), unique(opts.psfs, "stable"));
+            iter = I(:);
+            psf = P(:);
+            N = numel(iter);
+            tag = strings(N, 1);
+            for r = 1:N
+                tag(r) = sprintf("-i%02ip%i-static", iter(r), psf(r));
+            end
+            status = repmat("not_run", N, 1);
+            message = strings(N, 1);
+            seconds = nan(N, 1);
+            report = table(iter, psf, tag, status, message, seconds);
+            if opts.dry_run
+                return
+            end
+
+            for r = 1:N
+                t0 = tic;
+                try
+                    BrainMoCo2.create_simple( ...
+                        source_lm_path, ...
+                        tag=report.tag(r), ...
+                        taus=opts.taus, ...
+                        starts=opts.time_delay, ...
+                        expand_starts=false, ...
+                        tracer=opts.tracer, ...
+                        nifti_only=opts.nifti_only, ...
+                        res=opts.res, ...
+                        psf=report.psf(r), ...
+                        iter=report.iter(r));
+                    report.status(r) = "built";
+                catch ME
+                    report.status(r) = "failed";
+                    report.message(r) = regexprep(string(ME.identifier) + ": " + string(ME.message), "\s+", " ");
+                    handwarning(ME)
+                end
+                report.seconds(r) = toc(t0);
+            end
+
+            built = report.status == "built";
+            if opts.deliver && any(built)
+                try
+                    pet_path = fullfile(myfileparts(source_lm_path), "pet");
+                    ensuredir(pet_path);
+                    BrainMoCo2.deliver_products(sub, ses, source_pet_path=pet_path);
+                catch ME
+                    handwarning(ME)
+                end
+            end
+            if opts.clean
+                bmc = BrainMoCo2(source_lm_path=source_lm_path);
+                bmc.build_clean();
+            end
+            disp(report)
+            if ~any(built)
+                error("mlsiemens:RuntimeError", "%s: no arm of %i was built", stackstr(), N)
+            end
+        end
+
         function this = create_tagged(source_lm_path, opts)
             arguments
                 source_lm_path string
