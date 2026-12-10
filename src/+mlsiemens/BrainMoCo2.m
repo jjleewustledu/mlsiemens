@@ -1601,12 +1601,16 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             %  "-i08p1-static", and frames opts.taus starting at opts.time_delay.  Each arm copies
             %  the listmode to <source_lm_path><tag><start> and leaves products named
             %  *_trc-<tracer>_proc-delay0-BrainMoCo2-createNiftiStatic-<tag>.nii.gz and
-            %  *-createNiftiSimple-<tag>.nii.gz.  Arms run in sequence; one e7 recon uses the host.
+            %  *-createNiftiSimple-<tag>.nii.gz.  With the default single frame both are one image
+            %  of that frame (the motion-corrected static and the one-frame dynamic); several
+            %  opts.taus make the Simple product dynamic.
             %
             %  opts.iters:  iteration counts; 4 is production.
             %  opts.psfs:  1 = PSF modelling (production), 0 = none.
             %  opts.taus:  frame durations in s; the default is one 290-s frame.  The listmode
             %      must span time_delay + sum(taus).
+            %  opts.n_proc:  arms reconstructed at once, each on its own pool worker; 1 runs them
+            %      in sequence in the client.  The caller opens the pool, e.g., parpool(5).
             %  opts.deliver:  afterwards, deliver_products() gathers NIfTI, json and log into pet/.
             %  opts.clean:  afterwards, build_clean() removes the listmode copies made per arm.
             %  opts.nifti_only:  skip e7; rebuild NIfTI products from existing e7 images.
@@ -1625,6 +1629,7 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                 opts.taus double {mustBeInteger, mustBePositive} = 290
                 opts.time_delay double {mustBeInteger, mustBeNonnegative} = 0
                 opts.res {mustBeInteger} = 440
+                opts.n_proc double {mustBeInteger, mustBePositive} = 1
                 opts.deliver logical = true
                 opts.clean logical = false
                 opts.nifti_only logical = false
@@ -1658,28 +1663,36 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                 return
             end
 
-            for r = 1:N
+            % sliced copies for parfor; a table cannot be assigned by row on a worker
+            taus_ = opts.taus;
+            starts_ = opts.time_delay;
+            tracer_ = opts.tracer;
+            nifti_only_ = opts.nifti_only;
+            res_ = opts.res;
+            workers = opts.n_proc * (opts.n_proc > 1);     % 0 runs the loop in the client
+            parfor (r = 1:N, workers)
                 t0 = tic;
                 try
-                    BrainMoCo2.create_simple( ...
+                    mlsiemens.BrainMoCo2.create_simple( ...
                         source_lm_path, ...
-                        tag=report.tag(r), ...
-                        taus=opts.taus, ...
-                        starts=opts.time_delay, ...
+                        tag=tag(r), ...
+                        taus=taus_, ...
+                        starts=starts_, ...
                         expand_starts=false, ...
-                        tracer=opts.tracer, ...
-                        nifti_only=opts.nifti_only, ...
-                        res=opts.res, ...
-                        psf=report.psf(r), ...
-                        iter=report.iter(r));
-                    report.status(r) = "built";
+                        tracer=tracer_, ...
+                        nifti_only=nifti_only_, ...
+                        res=res_, ...
+                        psf=psf(r), ...
+                        iter=iter(r));
+                    status(r) = "built";
                 catch ME
-                    report.status(r) = "failed";
-                    report.message(r) = regexprep(string(ME.identifier) + ": " + string(ME.message), "\s+", " ");
+                    status(r) = "failed";
+                    message(r) = regexprep(string(ME.identifier) + ": " + string(ME.message), "\s+", " ");
                     handwarning(ME)
                 end
-                report.seconds(r) = toc(t0);
+                seconds(r) = toc(t0);
             end
+            report = table(iter, psf, tag, status, message, seconds);
 
             built = report.status == "built";
             if opts.deliver && any(built)
