@@ -105,6 +105,9 @@ classdef Test_BrainMoCo2 < matlab.unittest.TestCase
             report = mlsiemens.BrainMoCo2.create_iteration_series(lm, iters=[2 32], psfs=1, dry_run=true);
             this.verifyEqual(report.tag', ["-i02p1-static", "-i32p1-static"])
 
+            report = mlsiemens.BrainMoCo2.create_iteration_series(lm, n_proc=5, dry_run=true);
+            this.verifyEqual(height(report), 6)                  % n_proc changes pace, not the plan
+
             this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series(lm, psfs=2, dry_run=true), ...
                 "mlsiemens:ValueError")
             this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series(this.tmp, dry_run=true), ...

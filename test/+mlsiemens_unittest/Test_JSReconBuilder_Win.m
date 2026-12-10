@@ -349,7 +349,9 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             %      setenv("ITERSERIES_LM_PATH", "...")
             %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
             %          ProcedureName="test_BMC_create_iteration_series_co")
-            %  Optional ITERSERIES_ITERS, e.g., "4 8 16 32".
+            %  Optional ITERSERIES_ITERS, e.g., "4 8 16 32".  Optional ITERSERIES_N_PROC, the
+            %  number of e7 recons run at once, each on a pool worker; default 5, which MATTA
+            %  supports.  The six default arms then run as five at once and one after.
 
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
@@ -360,9 +362,16 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             if ~isempty(getenv("ITERSERIES_ITERS"))
                 iters = str2num(getenv("ITERSERIES_ITERS")); %#ok<ST2NM>
             end
+            n_proc = 5;
+            if ~isempty(getenv("ITERSERIES_N_PROC"))
+                n_proc = str2double(getenv("ITERSERIES_N_PROC"));
+            end
+            if n_proc > 1 && isempty(gcp('nocreate'))
+                parpool(n_proc)
+            end
             tic
             report = mlsiemens.BrainMoCo2.create_iteration_series( ...
-                path, tracer="co", iters=iters, psfs=[1 0], taus=290);
+                path, tracer="co", iters=iters, psfs=[1 0], taus=290, n_proc=n_proc);
             toc
             this.verifyTrue(all(report.status == "built"), strjoin(report.tag + " " + report.status, "; "))
         end
