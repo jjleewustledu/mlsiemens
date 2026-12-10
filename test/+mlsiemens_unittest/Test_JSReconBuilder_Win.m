@@ -342,6 +342,30 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             toc
             % Elapsed time is ___ seconds.
         end
+        function test_BMC_create_iteration_series_co(this)
+            %% Iteration series on one human [15O]CO scan:  4, 8, 16 iterations, PSF on and off.
+            %  Set ITERSERIES_LM_PATH to the scan's listmode folder, e.g.,
+            %  D:\CCIR_01211\sourcedata\sub-108293\ses-<yyyyMMddHHmmss>\lm-co, before running:
+            %      setenv("ITERSERIES_LM_PATH", "...")
+            %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
+            %          ProcedureName="test_BMC_create_iteration_series_co")
+            %  Optional ITERSERIES_ITERS, e.g., "4 8 16 32".
+
+            setenv("PROJECT_FOLDER", "CCIR_01211")
+
+            path = string(getenv("ITERSERIES_LM_PATH"));
+            this.assumeTrue(strlength(path) > 0 && isfolder(path), ...
+                "ITERSERIES_LM_PATH is not set to a listmode folder; nothing was reconstructed")
+            iters = [4 8 16];
+            if ~isempty(getenv("ITERSERIES_ITERS"))
+                iters = str2num(getenv("ITERSERIES_ITERS")); %#ok<ST2NM>
+            end
+            tic
+            report = mlsiemens.BrainMoCo2.create_iteration_series( ...
+                path, tracer="co", iters=iters, psfs=[1 0], taus=290);
+            toc
+            this.verifyTrue(all(report.status == "built"), strjoin(report.tag + " " + report.status, "; "))
+        end
         function test_BMC_build_co_robust(this)
             %% Addressing failed recons with brain moco making frame alignments worse.
             %
