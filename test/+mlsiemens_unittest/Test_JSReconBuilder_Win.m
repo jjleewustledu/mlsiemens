@@ -349,7 +349,9 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             %      setenv("ITERSERIES_LM_PATH", "...")
             %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
             %          ProcedureName="test_BMC_create_iteration_series_co")
-            %  Optional ITERSERIES_ITERS, e.g., "4 8 16 32".
+            %  Optional ITERSERIES_ITERS, e.g., "4 8 16 32".  Optional ITERSERIES_N_PROC, the
+            %  number of e7 recons run at once, each on a pool worker; default 5, which MATTA
+            %  supports.  The six default arms then run as five at once and one after.
 
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
@@ -360,11 +362,64 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             if ~isempty(getenv("ITERSERIES_ITERS"))
                 iters = str2num(getenv("ITERSERIES_ITERS")); %#ok<ST2NM>
             end
+            n_proc = 5;
+            if ~isempty(getenv("ITERSERIES_N_PROC"))
+                n_proc = str2double(getenv("ITERSERIES_N_PROC"));
+            end
+            if n_proc > 1 && isempty(gcp('nocreate'))
+                parpool(n_proc)
+            end
             tic
             report = mlsiemens.BrainMoCo2.create_iteration_series( ...
-                path, tracer="co", iters=iters, psfs=[1 0], taus=290);
+                path, tracer="co", iters=iters, psfs=[1 0], taus=290, n_proc=n_proc);
             toc
             this.verifyTrue(all(report.status == "built"), strjoin(report.tag + " " + report.status, "; "))
+        end
+        function test_BMC_create_short_frame_series_ho(this)
+            %% Short-frame series on one human [15O]water scan:  three 10-s frames at the bolus
+            %  and three in the tail, each at 4, 8, 16 iterations with PSF on and off.
+            %  Set SHORTSERIES_LM_PATH to the scan's listmode folder, e.g.,
+            %  D:\CCIR_01211\sourcedata\sub-108293\ses-<yyyyMMddHHmmss>\lm-ho, before running:
+            %      setenv("SHORTSERIES_LM_PATH", "...")
+            %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
+            %          ProcedureName="test_BMC_create_short_frame_series_ho")
+            %  Optional SHORTSERIES_STARTS, window starts in s from the start of listmode;
+            %  default "5 60", chosen for a bolus whose 10-s frame peaks at 15-25 s.
+            %  Optional SHORTSERIES_TRACER (default "ho"), SHORTSERIES_ITERS, and
+            %  SHORTSERIES_N_PROC, the number of e7 recons run at once (default 5).
+            %  The 12 default arms then run as five at once.
+
+            setenv("PROJECT_FOLDER", "CCIR_01211")
+
+            path = string(getenv("SHORTSERIES_LM_PATH"));
+            this.assumeTrue(strlength(path) > 0 && isfolder(path), ...
+                "SHORTSERIES_LM_PATH is not set to a listmode folder; nothing was reconstructed")
+            starts = [5 60];
+            if ~isempty(getenv("SHORTSERIES_STARTS"))
+                starts = str2num(getenv("SHORTSERIES_STARTS")); %#ok<ST2NM>
+            end
+            tracer = "ho";
+            if ~isempty(getenv("SHORTSERIES_TRACER"))
+                tracer = string(getenv("SHORTSERIES_TRACER"));
+            end
+            iters = [4 8 16];
+            if ~isempty(getenv("SHORTSERIES_ITERS"))
+                iters = str2num(getenv("SHORTSERIES_ITERS")); %#ok<ST2NM>
+            end
+            n_proc = 5;
+            if ~isempty(getenv("SHORTSERIES_N_PROC"))
+                n_proc = str2double(getenv("SHORTSERIES_N_PROC"));
+            end
+            if n_proc > 1 && isempty(gcp('nocreate'))
+                parpool(n_proc)
+            end
+            tic
+            report = mlsiemens.BrainMoCo2.create_short_frame_series( ...
+                path, tracer=tracer, starts=starts, iters=iters, psfs=[1 0], taus=[10 10 10], n_proc=n_proc);
+            toc
+            this.verifyTrue(all(report.status == "built"), strjoin(report.tag + " " + report.status, "; "))
+            % reported, not asserted:  which corrections e7 applied is what this run is to show
+            disp(report(:, ["tag", "corrections"]))
         end
         function test_BMC_build_co_robust(this)
             %% Addressing failed recons with brain moco making frame alignments worse.
