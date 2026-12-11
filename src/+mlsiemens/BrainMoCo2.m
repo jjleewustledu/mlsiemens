@@ -1608,7 +1608,13 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             %  opts.iters:  iteration counts; 4 is production.
             %  opts.psfs:  1 = PSF modelling (production), 0 = none.
             %  opts.taus:  frame durations in s; the default is one 290-s frame.  The listmode
-            %      must span time_delay + sum(taus).
+            %      must span the latest start + sum(taus).
+            %  opts.starts:  window starts in s from the start of listmode; every (iter, psf) is
+            %      reconstructed once per start, with frames opts.taus from that start.  Empty
+            %      means the one window at opts.time_delay.
+            %  opts.label:  the word that ends the tag; "static" by default.
+            %  opts.tag_start:  put the start in the tag, "-i08p1-short-t020", so that products of
+            %      different windows do not overwrite each other; default true for several starts.
             %  opts.n_proc:  arms reconstructed at once, each on its own pool worker; 1 runs them
             %      in sequence in the client.  The caller opens the pool, e.g., parpool(5).
             %  opts.deliver:  afterwards, deliver_products() gathers NIfTI, json and log into pet/.
@@ -1616,10 +1622,13 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             %  opts.nifti_only:  skip e7; rebuild NIfTI products from existing e7 images.
             %  opts.dry_run:  return the plan and reconstruct nothing.
             %
-            %  Returns report, a table with one row per arm:  iter, psf, tag, status, message,
-            %  seconds.  status is "not_run" (dry run, or the loop never reached the arm),
-            %  "built" or "failed"; a failed arm does not stop the others.  Errors if no arm
-            %  was built.
+            %  Returns report, a table with one row per arm:  iter, psf, start, tag, status,
+            %  message, seconds, corrections.  status is "not_run" (dry run, or the loop never
+            %  reached the arm), "built" or "failed"; a failed arm does not stop the others.
+            %  corrections is what e7 recorded as applied to the arm's image, read from the
+            %  product's json, or "unmeasured" if that could not be read:  an image without
+            %  attenuation or scatter correction is not on the scale of production.  Errors if
+            %  no arm was built.
 
             arguments
                 source_lm_path {mustBeFolder}
@@ -1628,6 +1637,9 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                 opts.psfs double {mustBeInteger} = [1 0]
                 opts.taus double {mustBeInteger, mustBePositive} = 290
                 opts.time_delay double {mustBeInteger, mustBeNonnegative} = 0
+                opts.starts double {mustBeInteger, mustBeNonnegative} = []
+                opts.label {mustBeTextScalar} = "static"
+                opts.tag_start logical = []
                 opts.res {mustBeInteger} = 440
                 opts.n_proc double {mustBeInteger, mustBePositive} = 1
                 opts.deliver logical = true
@@ -1647,25 +1659,45 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                     "%s: source_lm_path needs one sub-* and one ses-* folder", stackstr())
             end
 
-            [I, P] = ndgrid(unique(opts.iters, "stable"), unique(opts.psfs, "stable"));
+            starts = unique(opts.starts, "stable");
+            if isempty(starts)
+                starts = opts.time_delay;
+            end
+            tag_start = opts.tag_start;
+            if isempty(tag_start)
+                tag_start = ~isscalar(starts);
+            end
+            if ~tag_start && ~isscalar(starts)
+                error("mlsiemens:ValueError", ...
+                    "%s: several starts need tag_start, or their products overwrite each other", stackstr())
+            end
+            if strlength(opts.label) == 0 || ~isempty(regexp(opts.label, "[^A-Za-z0-9]", "once"))
+                error("mlsiemens:ValueError", "%s: opts.label must be letters and digits", stackstr())
+            end
+
+            [I, P, S] = ndgrid(unique(opts.iters, "stable"), unique(opts.psfs, "stable"), starts);
             iter = I(:);
             psf = P(:);
+            start = S(:);
             N = numel(iter);
             tag = strings(N, 1);
             for r = 1:N
-                tag(r) = sprintf("-i%02ip%i-static", iter(r), psf(r));
+                tag(r) = sprintf("-i%02ip%i-%s", iter(r), psf(r), opts.label);
+                if tag_start
+                    tag(r) = tag(r) + sprintf("-t%03i", start(r));
+                end
             end
             status = repmat("not_run", N, 1);
             message = strings(N, 1);
             seconds = nan(N, 1);
-            report = table(iter, psf, tag, status, message, seconds);
+            corrections = repmat("unmeasured", N, 1);
+            report = table(iter, psf, start, tag, status, message, seconds, corrections);
             if opts.dry_run
                 return
             end
 
             % sliced copies for parfor; a table cannot be assigned by row on a worker
             taus_ = opts.taus;
-            starts_ = opts.time_delay;
             tracer_ = opts.tracer;
             nifti_only_ = opts.nifti_only;
             res_ = opts.res;
@@ -1677,7 +1709,7 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                         source_lm_path, ...
                         tag=tag(r), ...
                         taus=taus_, ...
-                        starts=starts_, ...
+                        starts=start(r), ...
                         expand_starts=false, ...
                         tracer=tracer_, ...
                         nifti_only=nifti_only_, ...
@@ -1692,7 +1724,15 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
                 end
                 seconds(r) = toc(t0);
             end
-            report = table(iter, psf, tag, status, message, seconds);
+
+            % what e7 says it applied, before deliver_products() moves the json to pet/
+            ses_path = myfileparts(source_lm_path);
+            for r = 1:N
+                if status(r) == "built"
+                    corrections(r) = BrainMoCo2.applied_corrections(ses_path, tag(r));
+                end
+            end
+            report = table(iter, psf, start, tag, status, message, seconds, corrections);
 
             built = report.status == "built";
             if opts.deliver && any(built)
@@ -1711,6 +1751,74 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             disp(report)
             if ~any(built)
                 error("mlsiemens:RuntimeError", "%s: no arm of %i was built", stackstr(), N)
+            end
+        end
+
+        function report = create_short_frame_series(source_lm_path, opts)
+            %% Reconstructs a few short frames of one dynamic scan at several iteration counts,
+            %  with PSF modelling on and off:  does the effective resolution of a frame depend on
+            %  where it sits in the scan?  A 290-s static cannot say, because convergence of
+            %  OSEM depends on counts and contrast, and those differ between a 10-s frame at the
+            %  bolus peak and one in the tail.
+            %
+            %  Calls create_iteration_series() once per window in opts.starts; see there for the
+            %  options not listed here, the report and the products.  Tags are
+            %  "-i<II>p<P>-short-t<SSS>", e.g., "-i08p1-short-t020" for the window at 20 s, and
+            %  the dynamic product is
+            %  *_trc-<tracer>_proc-BrainMoCo2-createNiftiSimple-<tag>.nii.gz with one volume per
+            %  frame of opts.taus; its json has FrameTimesStart in s from the start of listmode.
+            %
+            %  opts.starts:  window starts in s from the start of listmode, as for production
+            %      frames made with time_delay 0.  Required:  bolus arrival differs by scan.
+            %      E.g., for a bolus whose 10-s frame peaks at 15-25 s, [5 60] gives rise, peak
+            %      and fall in the first window and three tail frames in the second.
+            %  opts.taus:  frame durations in s in every window; default three 10-s frames.
+
+            arguments
+                source_lm_path {mustBeFolder}
+                opts.starts double {mustBeInteger, mustBeNonnegative, mustBeNonempty}
+                opts.tracer {mustBeTextScalar} = "ho"
+                opts.iters double {mustBeInteger, mustBePositive} = [4 8 16]
+                opts.psfs double {mustBeInteger} = [1 0]
+                opts.taus double {mustBeInteger, mustBePositive} = [10 10 10]
+                opts.res {mustBeInteger} = 440
+                opts.n_proc double {mustBeInteger, mustBePositive} = 1
+                opts.deliver logical = true
+                opts.clean logical = false
+                opts.nifti_only logical = false
+                opts.dry_run logical = false
+            end
+            copts = namedargs2cell(opts);
+            report = mlsiemens.BrainMoCo2.create_iteration_series( ...
+                source_lm_path, copts{:}, label="short", tag_start=true);
+        end
+
+        function c = applied_corrections(ses_path, tag)
+            %% The corrections e7 recorded for the Simple product of one arm, as one string;
+            %  "unmeasured" if no json, or more than one, or no such field was found in
+            %  ses_path or its pet/.  "none" if e7 recorded an empty list.
+
+            arguments
+                ses_path {mustBeTextScalar}
+                tag {mustBeTextScalar}
+            end
+            c = "unmeasured";
+            try
+                g = [asrow(mglob(fullfile(ses_path, "*createNiftiSimple-" + tag + ".json"))), ...
+                     asrow(mglob(fullfile(ses_path, "pet", "*createNiftiSimple-" + tag + ".json")))];
+                if isempty(g)
+                    return
+                end
+                js = jsondecode(fileread(g(1)));
+                if ~isfield(js, "AppliedCorrections")
+                    return
+                end
+                c = strtrim(strjoin(string(js.AppliedCorrections), ","));
+                if strlength(c) == 0 || c == "{}"
+                    c = "none";
+                end
+            catch ME
+                handwarning(ME)
             end
         end
 

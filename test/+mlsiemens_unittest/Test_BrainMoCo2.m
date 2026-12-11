@@ -114,6 +114,53 @@ classdef Test_BrainMoCo2 < matlab.unittest.TestCase
                 "mlsiemens:ValueError")
         end
 
+        function test_create_short_frame_series_dry_run(this)
+            % the plan only:  one arm per (iter, psf, window), the window in every tag
+            lm = fullfile(this.tmp, "sub-1", "ses-1", "lm-ho");
+            mkdir(lm);
+
+            report = mlsiemens.BrainMoCo2.create_short_frame_series(lm, starts=[5 60], dry_run=true);
+
+            this.verifyEqual(height(report), 12)
+            this.verifyEqual(report.start', [5*ones(1,6) 60*ones(1,6)])
+            this.verifyEqual(report.iter(1:6)', [4 8 16 4 8 16])
+            this.verifyEqual(report.tag(1), "-i04p1-short-t005")
+            this.verifyEqual(report.tag(end), "-i16p0-short-t060")
+            this.verifyEqual(numel(unique(report.tag)), 12)      % no product overwrites another
+            this.verifyTrue(all(report.status == "not_run"))
+            this.verifyTrue(all(report.corrections == "unmeasured"))   % nothing was read
+            this.verifyEmpty(setdiff(mybasename(mglob(fullfile(this.tmp, "sub-1", "ses-1", "*"))), "lm-ho"))
+
+            report = mlsiemens.BrainMoCo2.create_short_frame_series(lm, starts=20, dry_run=true);
+            this.verifyEqual(report.tag(1), "-i04p1-short-t020") % one window is still named
+
+            % the static series keeps its tags; several windows without names are refused
+            report = mlsiemens.BrainMoCo2.create_iteration_series(lm, dry_run=true);
+            this.verifyEqual(report.tag(1), "-i04p1-static")
+            this.verifyEqual(report.start', zeros(1,6))
+            this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series( ...
+                lm, starts=[5 60], tag_start=false, dry_run=true), "mlsiemens:ValueError")
+            this.verifyError(@() mlsiemens.BrainMoCo2.create_iteration_series( ...
+                lm, label="a-b", dry_run=true), "mlsiemens:ValueError")
+        end
+
+        function test_applied_corrections(this)
+            % absent, empty and present are three answers
+            ses = fullfile(this.tmp, "sub-1", "ses-1");
+            mkdir(fullfile(ses, "pet"));
+            ac = @(tag) mlsiemens.BrainMoCo2.applied_corrections(ses, tag);
+            this.verifyEqual(ac("-i04p1-short-t005"), "unmeasured")
+
+            f = fullfile(ses, "pet", "sub-1_ses-1_trc-ho_proc-BrainMoCo2-createNiftiSimple--i04p1-short-t005.json");
+            writelines(jsonencode(struct("Units", "Bq/ml")), f)
+            this.verifyEqual(ac("-i04p1-short-t005"), "unmeasured")       % no such field
+            writelines(jsonencode(struct("AppliedCorrections", "")), f)
+            this.verifyEqual(ac("-i04p1-short-t005"), "none")
+            writelines(jsonencode(struct("AppliedCorrections", "{normalization,deadtime}")), f)
+            this.verifyEqual(ac("-i04p1-short-t005"), "{normalization,deadtime}")
+            this.verifyEqual(ac("-i04p1-short-t060"), "unmeasured")       % another arm's json is not this arm's
+        end
+
         function test_move_own_output_none(this)
             ses = fullfile(this.tmp, "sub-1", "ses-1");
             mkdir(fullfile(ses, "lm-start2"));
