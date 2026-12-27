@@ -60,6 +60,110 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             this.verifyFalse(isfield(j0, "TotalPrompts"))
         end
 
+        function test_flips(this)
+            % head-first supine:  e7 array runs Left, Posterior, Inferior -> flip y and z for LAS
+            hfs = mlsiemens.E7Interfile(this.v_fqfn);
+            this.verifyEqual(hfs.flips(), [false true true])
+            this.verifyEqual(hfs.flips(legacy=true), [true true false])
+            r = hfs.orientation_record();
+            this.verifyTrue(r.PatientConsistent)
+            this.verifyFalse(r.LegacyFlip)
+            r = hfs.orientation_record(legacy=true);
+            this.verifyFalse(r.PatientConsistent)
+            this.verifyTrue(r.LegacyFlip)
+
+            % feet-first supine:  Right, Posterior, Superior -> flip x and y; legacy was right
+            ffs = mlsiemens.E7Interfile(this.write_e7("ffs", "FFS", "{-1,0,0,0,1,0}", ones(4, 6, 3)));
+            this.verifyEqual(ffs.flips(), [true true false])
+            this.verifyTrue(ffs.orientation_record(legacy=true).PatientConsistent)
+
+            % older headers without image orientation:  the gantry-fixed value is assumed
+            ffs0 = mlsiemens.E7Interfile(this.write_e7("ffs0", "FFS", "", ones(4, 6, 3)));
+            this.verifyEqual(ffs0.flips(), [true true false])
+
+            % no patient orientation:  legacy flips, reported as not consistent
+            unk = mlsiemens.E7Interfile(this.write_e7("unk", "", "", ones(4, 6, 3)));
+            this.verifyEqual(unk.flips(), [true true false])
+            this.verifyFalse(unk.orientation_record().PatientConsistent)
+
+            j = hfs.json_metadata();
+            this.verifyEqual(j.NiftiOrientation.Axes, "LAS")
+            this.verifyEqual(j.NiftiOrientation.PatientPosition, "HFS")
+        end
+
+        function test_vread_makes_head_first_and_feet_first_agree(this)
+            % one "patient" volume, indices increasing toward Left, Anterior, Superior
+            P = single(reshape(1:4*6*3, [4 6 3]));
+            raw_hfs = flip(flip(P, 2), 3);  % as e7 writes head-first:  Left, Posterior, Inferior
+            raw_ffs = flip(flip(P, 1), 2);  % as e7 writes feet-first:  Right, Posterior, Superior
+            v_hfs = this.write_e7("hfs", "HFS", "{1,0,0,0,1,0}", raw_hfs);
+            v_ffs = this.write_e7("ffs", "FFS", "{-1,0,0,0,1,0}", raw_ffs);
+            rp = mlsiemens.BrainMoCoParams2();  % 440 x 440 x 159; the header's matrix must win
+
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_hfs, recon_params=rp, legacy_flip=false), P)
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_ffs, recon_params=rp, legacy_flip=false), P)
+
+            % the legacy flip reproduces the former error for head-first only:  180 degrees
+            % about the anterior-posterior axis
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_ffs, legacy_flip=true), P)
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_hfs, legacy_flip=true), flip(flip(P, 1), 3))
+        end
+
+        function test_legacy_flip_switch(this)
+            env0 = getenv("MLSIEMENS_LEGACY_FLIP");
+            this.addTeardown(@() setenv("MLSIEMENS_LEGACY_FLIP", env0))
+            setenv("MLSIEMENS_LEGACY_FLIP", "");
+            this.verifyFalse(mlsiemens.BrainMoCo2.legacy_flip())  % default
+
+            P = single(reshape(1:4*6*3, [4 6 3]));
+            v_hfs = this.write_e7("hfs", "HFS", "{1,0,0,0,1,0}", flip(flip(P, 2), 3));
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_hfs), P)
+
+            this.verifyTrue(mlsiemens.BrainMoCo2.legacy_flip(true))
+            this.verifyEqual(mlsiemens.BrainMoCo2.vread(v_hfs), flip(flip(P, 1), 3))
+            proto = mlsiemens.BrainMoCo2.ic_prototype(v_fqfn=v_hfs);
+            this.verifyTrue(proto.imagingFormat.json_metadata.NiftiOrientation.LegacyFlip)
+            this.verifyFalse(proto.imagingFormat.json_metadata.NiftiOrientation.PatientConsistent)
+
+            this.verifyFalse(mlsiemens.BrainMoCo2.legacy_flip(false))
+            proto = mlsiemens.BrainMoCo2.ic_prototype(v_fqfn=v_hfs);
+            this.verifyTrue(proto.imagingFormat.json_metadata.NiftiOrientation.PatientConsistent)
+        end
+
+        function test_attenuation_record(this)
+            ses = fullfile(this.tmp, "ses-1");
+            conv = fullfile(ses, "lm-start0-BMC-Converted", "lm-start0-BMC-LM-00");
+            mkdir(conv);
+
+            r = mlsiemens.BrainMoCo2.attenuation_record(ses, "lm-start0");
+            this.verifyEqual(r.state, "unmeasured")  % no mu-map yet:  never an empty pass
+
+            % 10 x 10 x 4 voxels of 10 x 10 x 10 mm = 1 mL each; object 8 voxels, bed 100 voxels
+            mu = zeros(10, 10, 4, "single");
+            mu(5:6, 5:6, 1:2) = 0.096;
+            nobed = mu;
+            mu(:, 10, :) = 0.1;  mu(:, 9, 1:2) = 0.1;  mu(:, 8, 1) = 0.1;  mu(1:10, 7, 1) = 0.1;
+            this.write_umap(fullfile(conv, "lm-start0-BMC-LM-00-umap_000_000.v"), mu);
+            this.write_umap(fullfile(conv, "lm-start0-BMC-LM-00-umapBedRemoval_000_000.v"), nobed);
+            writelines("e7_recon -u lm-start0-BMC-LM-00-umap.mhdr,lm-start0-BMC-LM-00-umapBedRemoval.mhdr", ...
+                fullfile(conv, "Run-04-OPTOF.bat"));
+
+            r = mlsiemens.BrainMoCo2.attenuation_record(ses, "lm-start0");
+            this.verifyEqual(r.state, "measured")
+            this.verifyEqual(r.AttenuatingVolumeBedRemoved_mL, 8, AbsTol=1e-9)
+            this.verifyEqual(r.BedVolume_mL, 80, AbsTol=1e-9)
+            this.verifyTrue(r.BedInView)
+            this.verifyTrue(r.MuMapPassedToRecon)
+            this.verifyEqual(r.MuMax, 0.1, AbsTol=1e-6)
+            this.verifyEqual(r.MuMapFieldOfView_mm, 100)
+
+            % a CT that crops the bed:  both mu-maps are the object alone
+            this.write_umap(fullfile(conv, "lm-start0-BMC-LM-00-umap_000_000.v"), nobed);
+            r = mlsiemens.BrainMoCo2.attenuation_record(ses, "lm-start0");
+            this.verifyFalse(r.BedInView)
+            this.verifyEqual(r.BedVolume_mL, 0, AbsTol=1e-9)
+        end
+
         function test_missing_header_fails_loudly(this)
             this.verifyError(@() mlsiemens.E7Interfile(fullfile(this.tmp, "absent_000_000.v")), ...
                 "mlsiemens:FileNotFoundError")
@@ -173,6 +277,46 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             this.verifyFalse(isfile(fullfile(ses, files(9))))
             this.verifyFalse(isfile(fullfile(ses, files(11))))
             this.verifyTrue(all(arrayfun(@(f) isfile(fullfile(ses, f)), files([1 3 6 7 8 10 12 13]))))
+        end
+    end
+
+    methods
+        function v_fqfn = write_e7(this, name, position, orientation, img)
+            %% a synthetic e7 image named <name>_000_000.v with its subheader; img is written
+            %  as e7 would, first index fastest
+            v_fqfn = fullfile(this.tmp, name + "_000_000.v");
+            fid = fopen(v_fqfn, "w", "ieee-le");
+            fwrite(fid, single(img(:)), "single");
+            fclose(fid);
+            lines = [ ...
+                "!INTERFILE:="
+                "matrix size[1]:=" + size(img, 1)
+                "matrix size[2]:=" + size(img, 2)
+                "matrix size[3]:=" + size(img, 3)
+                "scale factor (mm/pixel) [1]:=0.825"
+                "scale factor (mm/pixel) [2]:=0.825"
+                "scale factor (mm/pixel) [3]:=1.64557"];
+            if position ~= ""
+                lines(end+1) = "%patient orientation:=" + position;
+            end
+            if orientation ~= ""
+                lines(end+1) = "%image orientation:=" + orientation;
+            end
+            writelines(lines, v_fqfn + ".hdr");
+        end
+
+        function write_umap(~, fqfn, mu)
+            fid = fopen(fqfn, "w", "ieee-le");
+            fwrite(fid, mu(:), "single");
+            fclose(fid);
+            writelines([ ...
+                "!INTERFILE:="
+                "matrix size[1]:=" + size(mu, 1)
+                "matrix size[2]:=" + size(mu, 2)
+                "matrix size[3]:=" + size(mu, 3)
+                "scale factor (mm/pixel) [1]:=10"
+                "scale factor (mm/pixel) [2]:=10"
+                "scale factor (mm/pixel) [3]:=10"], fqfn + ".hdr");
         end
     end
 

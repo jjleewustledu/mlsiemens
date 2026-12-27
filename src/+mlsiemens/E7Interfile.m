@@ -79,10 +79,12 @@ classdef E7Interfile
             %  clock-independent quantities for decay arithmetic.
             %  opts.include_frame:  include FrameTimesStart, FrameDuration and counts, which
             %      describe this one image; omit for products assembled from many images.
+            %  opts.legacy_flip:  the flips that the NIfTI's voxels received; see flips().
 
             arguments
                 this mlsiemens.E7Interfile
                 opts.include_frame logical = true
+                opts.legacy_flip logical = false
             end
 
             s = struct();
@@ -125,6 +127,7 @@ classdef E7Interfile
             s.RandomsCorrectionMethod = this.str("method of random correction");
             s.PatientPosition = this.str("patient orientation");
             s.ImageOrientation = this.str("image orientation");
+            s.NiftiOrientation = this.orientation_record(legacy=opts.legacy_flip);
             s.ImageZoom = this.num("image zoom");
             s.MatrixSize = this.matrix_size;
             s.VoxelSize = this.mmppix;
@@ -145,10 +148,85 @@ classdef E7Interfile
                 "mhdr", {this.mhdr});
         end
 
+        function f = flips(this, opts)
+            %% which dimensions of the e7 array must be flipped so that voxel indices increase
+            %  toward the patient's Left, Anterior and Superior, as nifti_hdr() states (LAS).
+            %
+            %  e7 writes images in axes fixed to the gantry, not to the patient.  Measured against
+            %  console DICOM (sub-108007, 2026-12-27; a line phantom): head-first supine arrays
+            %  run Left, Posterior, Inferior, with image orientation {1,0,0,0,1,0}; feet-first
+            %  supine arrays run Right, Posterior, Superior, with {-1,0,0,0,1,0}.  So
+            %      f(1) = row cosine x < 0;  f(2) = column cosine y > 0;  f(3) = head first.
+            %
+            %  opts.legacy:  [true true false] whatever the position, as BrainMoCo2.vread() did
+            %      through 2026-12.  That is right for feet-first, and leaves head-first images
+            %      rotated 180 degrees about the anterior-posterior axis (left-right and
+            %      superior-inferior both exchanged).  Also returned, with consistent = false,
+            %      when the header does not give the patient orientation.
+            %  Returns:
+            %      f (1,3) logical
+            %      consistent logical:  the flips make the array agree with its LAS header
+
+            arguments
+                this mlsiemens.E7Interfile
+                opts.legacy logical = false
+            end
+            legacy = [true true false];
+            pos = upper(this.str("patient orientation"));
+            known = strlength(pos) >= 2 && ismember(extractBefore(pos, 3), ["HF", "FF"]);
+            if ~known
+                f = legacy;
+                return
+            end
+            head_first = startsWith(pos, "HF");
+            c = str2double(split(erase(this.str("image orientation"), ["{", "}"]), ","))';
+            if numel(c) ~= 6 || any(isnan(c))
+                % absent in older headers:  the gantry-fixed value for a supine patient
+                c = [1 0 0 0 1 0];
+                if ~head_first
+                    c(1) = -1;
+                end
+            end
+            f = [c(1) < 0, c(5) > 0, head_first];
+            if opts.legacy
+                f = legacy;
+            end
+        end
+
+        function r = orientation_record(this, opts)
+            %% for the json sidecar:  how the NIfTI's voxels were oriented from the e7 array, and
+            %  whether that agrees with the NIfTI header.  See flips().
+
+            arguments
+                this mlsiemens.E7Interfile
+                opts.legacy logical = false
+            end
+            applied = this.flips(legacy=opts.legacy);
+            correct = this.flips(legacy=false);
+            pos = this.str("patient orientation");
+            known = strlength(pos) >= 2 && ismember(extractBefore(upper(pos), 3), ["HF", "FF"]);
+            r = struct();
+            r.Axes = "LAS";
+            r.AxesNote = "voxel indices increase toward patient Left, Anterior, Superior, as the sform states";
+            r.PatientPosition = pos;
+            r.FlipsOfE7Array = applied;
+            r.LegacyFlip = logical(opts.legacy);
+            r.PatientConsistent = known && isequal(applied, correct);
+            if ~known
+                r.Note = "patient orientation absent from the e7 header; legacy flips applied; orientation unmeasured";
+            elseif r.PatientConsistent
+                r.Note = "voxels agree with the header; head-first and feet-first products are compatible";
+            else
+                r.Note = "legacy flips on a head-first scan: left-right and superior-inferior are " + ...
+                    "both exchanged (180 degrees about the anterior-posterior axis)";
+            end
+        end
+
         function hdr = nifti_hdr(this, hdr)
             %% updates a NIfTI hdr struct, e.g., from mlfourd.ImagingFormatContext2.hdr, with this
-            %  recon's matrix and voxel sizes.  Axes follow mlsiemens.BrainMoCo2.vread(), which
-            %  flips e7's x and y:  -x, +y, +z, as before.  The world origin is the center of the
+            %  recon's matrix and voxel sizes.  Axes are -x, +y, +z (LAS), as before; the voxels
+            %  agree with them when mlsiemens.BrainMoCo2.vread() applies flips(), which it does
+            %  unless its legacy flip is switched on.  The world origin is the center of the
             %  field of view, as for mlfourd's default header; scanner and bed coordinates remain
             %  in the json sidecar.
 
