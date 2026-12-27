@@ -2222,8 +2222,13 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             ifc = mlfourd.ImagingFormatContext2(zeros(e7.matrix_size, "single"));
             ifc.filesuffix = ".nii.gz";
             ifc.hdr = e7.nifti_hdr(ifc.hdr);
-            j = e7.json_metadata(include_frame=opts.include_frame);
-            j.umap_source = mlsiemens.BrainMoCo2.umap_source(fileparts(fileparts(opts.v_fqfn)));
+            j = e7.json_metadata( ...
+                include_frame=opts.include_frame, legacy_flip=mlsiemens.BrainMoCo2.legacy_flip());
+            [images_path, ~] = fileparts(opts.v_fqfn);
+            [ses_path, images_folder] = fileparts(images_path);
+            lm_folder = regexprep(string(images_folder), "-(DynamicBMC|StaticBMC)$", "");
+            j.umap_source = mlsiemens.BrainMoCo2.umap_source(ses_path, lm_folder=lm_folder);
+            j.attenuation = mlsiemens.BrainMoCo2.attenuation_record(ses_path, lm_folder);
             j.code_provenance = mlsiemens.BrainMoCo2.code_provenance();
             ifc.json_metadata = j;
             proto = mlfourd.ImagingContext2(ifc);
@@ -2268,18 +2273,100 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             s.mlsiemens_modified = st2 == 0 && strlength(strtrim(string(dirty))) > 0;
         end
 
-        function s = umap_source(ses_path)
+        function s = attenuation_record(ses_path, lm_folder)
+            %% what the run in ses_path/<lm_folder> used for attenuation, for the json sidecar.
+            %  e7 leaves "method of attenuation correction" empty for BMC images and does not list
+            %  attenuation among the applied corrections, so the record is taken from the mu-maps
+            %  that e7_ct2umap wrote in <lm_folder>-BMC-Converted, and from the batch files that
+            %  passed them to the reconstruction.  state "unmeasured" with the reason if they are
+            %  gone, never an empty pass.
+            %
+            %  MuMap, MuMapBedRemoved:  the two mu-maps, with the patient bed and without
+            %  MuMax:  1/cm
+            %  AttenuatingVolume_mL, AttenuatingVolumeBedRemoved_mL:  volume with mu > MuThreshold
+            %  BedVolume_mL:  their difference;  BedInView:  BedVolume_mL > BedVolumeThreshold_mL.
+            %      A CT whose field of view crops the bed, e.g., the 300-mm brain CT rather than
+            %      the 500-mm AC CT, leaves the bed out of the attenuation correction.
+            %  MuMapPassedToRecon:  a batch file of the run passes the mu-map with -u
+
+            arguments
+                ses_path {mustBeTextScalar}
+                lm_folder {mustBeTextScalar}
+            end
+            conv = fullfile(ses_path, string(lm_folder) + "-BMC-Converted");
+            s = struct("state", "unmeasured", "reason", "no mu-map under " + string(conv));
+            try
+                d = dir(fullfile(conv, "**", "*-umap_000_000.v"));
+                if isempty(d)
+                    return
+                end
+                umap = string(fullfile(d(1).folder, d(1).name));
+                nobed = strrep(umap, "-umap_000_000.v", "-umapBedRemoval_000_000.v");
+                threshold = 0.02;  % 1/cm; water is 0.096
+                bed_threshold_mL = 50;
+                [vol, mumax, e7] = volume_above(umap);
+                s = struct("state", "measured");
+                s.MuMap = umap;
+                s.MuMapMatrixSize = e7.matrix_size;
+                s.MuMapVoxelSize = e7.mmppix;
+                s.MuMapFieldOfView_mm = e7.matrix_size(1) * e7.mmppix(1);
+                s.MuMax = mumax;
+                s.MuThreshold = threshold;
+                s.AttenuatingVolume_mL = vol;
+                if isfile(nobed)
+                    s.MuMapBedRemoved = nobed;
+                    s.AttenuatingVolumeBedRemoved_mL = volume_above(nobed);
+                    s.BedVolume_mL = vol - s.AttenuatingVolumeBedRemoved_mL;
+                    s.BedVolumeThreshold_mL = bed_threshold_mL;
+                    s.BedInView = s.BedVolume_mL > bed_threshold_mL;
+                else
+                    s.BedInView = "unmeasured: no bed-removed mu-map";
+                end
+                passed = false;
+                [~, umap_name] = fileparts(strrep(umap, "_000_000.v", ".mhdr"));
+                for b = asrow(dir(fullfile(conv, "**", "*.bat")))
+                    txt = fileread(fullfile(b.folder, b.name));
+                    if contains(txt, "-u ") && contains(txt, umap_name)
+                        passed = true;
+                        break
+                    end
+                end
+                s.MuMapPassedToRecon = passed;
+                s.Note = "e7 does not record attenuation correction in the image header of BMC " + ...
+                    "reconstructions; this record is measured from the run's mu-maps and batch files";
+            catch ME
+                s = struct("state", "unmeasured", "reason", string(ME.identifier) + ": " + string(ME.message));
+            end
+
+            function [vol, mumax, e7] = volume_above(fqfn)
+                e7 = mlsiemens.E7Interfile(fqfn);
+                fid = fopen(fqfn, "r", "ieee-le");
+                mu = fread(fid, Inf, "single=>single");
+                fclose(fid);
+                mumax = double(max(mu));
+                vol = double(sum(mu > threshold)) * prod(e7.mmppix) / 1000;
+            end
+        end
+
+        function s = umap_source(ses_path, opts)
             %% the CT series whose DICOMs BMC turned into the mu-map:  ses_path/lm/CT, else the first
             %  ses_path/lm-*/CT.  state "measured" with SeriesNumber, SeriesDescription,
             %  ReconstructionDiameter (FOV, mm), ConvolutionKernel, AcquisitionTime, TableHeight;
             %  else state "unmeasured" with the reason, never an empty pass.  Distinguishes the
             %  500-mm "AC CT" from the 300-mm display CT, which crops the couch (SPEC-TRACE-108293).
 
+            %  opts.lm_folder:  the working listmode folder of the run, e.g., "lm-co2-start0"; its CT
+            %      is preferred, so that sessions with several listmode folders report their own.
+
             arguments
                 ses_path {mustBeTextScalar}
+                opts.lm_folder {mustBeTextScalar} = ""
             end
             s = struct("state", "unmeasured", "reason", "no lm/CT or lm-*/CT under " + string(ses_path));
-            cands = [string(fullfile(ses_path, "lm", "CT")), mglob(fullfile(ses_path, "lm-*", "CT"))];
+            cands = [string(fullfile(ses_path, "lm", "CT")), asrow(mglob(fullfile(ses_path, "lm-*", "CT")))];
+            if ~isemptytext(opts.lm_folder)
+                cands = [string(fullfile(ses_path, opts.lm_folder, "CT")), cands];
+            end
             for c = asrow(cands)
                 if ~isfolder(c)
                     continue
@@ -2479,23 +2566,59 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
         end
 
         function v = vread(filename, opts)
-            %% v files
+            %% reads an e7 image, oriented for a NIfTI whose header is E7Interfile.nifti_hdr():
+            %  voxel indices increase toward patient Left, Anterior, Superior.  e7 writes arrays
+            %  in gantry-fixed axes, so the flips depend on head-first or feet-first; see
+            %  mlsiemens.E7Interfile.flips().  Head-first and feet-first images then agree.
             %  Args:
             %     filename {mustBeFile}
-            %     opts.recon_params mlsiemens.IReconParams = mlsiemens.BrainMoCoParams2()
+            %     opts.recon_params mlsiemens.IReconParams:  gives the shape if filename has no
+            %         Interfile header (filename + ".hdr"); the header's matrix size is preferred
+            %     opts.legacy_flip logical = BrainMoCo2.legacy_flip():  flip x and y whatever the
+            %         patient position, as through 2026-12; this leaves head-first images rotated
+            %         180 degrees about the anterior-posterior axis.  For reproducing older products.
 
             arguments
                 filename {mustBeFile}
                 opts.recon_params mlsiemens.IReconParams = mlsiemens.BrainMoCoParams2()
+                opts.legacy_flip logical = mlsiemens.BrainMoCo2.legacy_flip()
+            end
+
+            shape_ = shape(opts.recon_params);
+            flips = [true true false];  % legacy; also used when there is no header to consult
+            if isfile(string(filename) + ".hdr")
+                e7 = mlsiemens.E7Interfile(filename);
+                shape_ = e7.matrix_size;
+                flips = e7.flips(legacy=opts.legacy_flip);
             end
 
             fid = fopen(filename, "r", "ieee-le");
             v = fread(fid, Inf, "single");
-            v = single(v);
-            v(v < 0) = 0;           
-            v = reshape(v, shape(opts.recon_params));
-            v = flip(flip(v, 1), 2);
             fclose(fid);
+            v = single(v);
+            v(v < 0) = 0;
+            v = reshape(v, shape_);
+            for d = find(flips)
+                v = flip(v, d);
+            end
+        end
+
+        function tf = legacy_flip(tf)
+            %% switch for the orientation of NIfTI products made from e7 images.
+            %      BrainMoCo2.legacy_flip()       returns the switch; false unless set
+            %      BrainMoCo2.legacy_flip(true)   products as through 2026-12:  x and y flipped
+            %          whatever the patient position, so that head-first scans are rotated 180
+            %          degrees about the anterior-posterior axis relative to feet-first scans
+            %      BrainMoCo2.legacy_flip(false)  head-first and feet-first products agree, and
+            %          agree with their NIfTI headers (default)
+            %  The switch is the environment variable MLSIEMENS_LEGACY_FLIP ("1" for true), so
+            %  that it may also be set before MATLAB starts; set it before opening a parallel
+            %  pool.  Every sidecar records which was used, in NiftiOrientation.
+
+            if nargin > 0
+                setenv("MLSIEMENS_LEGACY_FLIP", string(double(logical(tf))));
+            end
+            tf = strcmp(strtrim(getenv("MLSIEMENS_LEGACY_FLIP")), "1");
         end
 
         function img = zeros(recon_params, opts)
@@ -2521,8 +2644,16 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             ifc_lm = mlfourd.ImagingFormatContext2(lm);            
             ifc_dcm = mlfourd.ImagingFormatContext2(dcm);
 
-            % flip feet-first to head-first
-            ifc_lm.img = flip(flip(ifc_lm.img, 1), 3);
+            % Products made with BrainMoCo2.legacy_flip(true), or before 2026-12-27, are rotated
+            % 180 degrees about the anterior-posterior axis if the scan was head-first; undo that.
+            % Products whose sidecar says PatientConsistent already agree with DICOM.
+            j = ifc_lm.json_metadata;
+            consistent = isstruct(j) && isfield(j, "NiftiOrientation") && ...
+                isfield(j.NiftiOrientation, "PatientConsistent") && ...
+                isequal(j.NiftiOrientation.PatientConsistent, true);
+            if ~consistent
+                ifc_lm.img = flip(flip(ifc_lm.img, 1), 3);
+            end
             
             % start with dcm as prototype
             ifc = copy(ifc_dcm);
