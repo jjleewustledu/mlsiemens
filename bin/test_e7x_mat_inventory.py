@@ -132,3 +132,15 @@ def test_dates_are_masked_and_forbidden_names_pruned(tree: dict[str, object]) ->
     assert len(rows) == 2 and DAY not in text and "<d" in text
     with pytest.raises(ValueError):
         mi.inventory([hidden])
+
+
+def test_tof_values_are_never_read(tree: dict[str, object], monkeypatch: pytest.MonkeyPatch) -> None:
+    d, g = tree["dir"], tree["grids"]
+    tof = _image(d / "sub-X_tof_fl3d_orient-std.nii.gz", np.eye(4), (4, 4, 4), -1)
+    _save(d / f"tof_on_{HO}.mat", tree["poses"]["ho"], tof, g["ho"])
+    read = []
+    monkeypatch.setattr(mi, "overlap_scores", lambda m, s, r: read.extend([s.path.name, r.path.name])
+                        or {"stated": 1.2, "opposite": 1.0, "mirrored": 1.1})
+    row = _row(mi.inventory([d], overlap=True), "tof_on_")
+    assert row["overlap"].startswith("not run") and row["verdict"] == "usable"
+    assert read and not any("tof" in n for n in read)

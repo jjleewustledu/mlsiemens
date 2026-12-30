@@ -2,7 +2,8 @@
 
 Read-only on every root. Only roots named on the command line are walked, to a bounded depth. Folders and
 files whose name contains 'redcap' are pruned, and DICOM and listmode files are never opened. NIfTI files are
-opened for shape and affine only, unless --overlap is given. Dates in names are replaced by ranks (<d1>, <d2>, ...).
+opened for shape and affine only, unless --overlap is given; TOF and CT values are never read, as they may show a face.
+Dates in names are replaced by ranks (<d1>, <d2>, ...).
 
 A matrix 'A_on_B.mat' is taken as FLIRT '-in A -ref B' (mlfsl.Flirt). The name is a claim, not evidence: --overlap
 compares the images under the stated direction, the opposite direction and a mirrored input. It registers nothing.
@@ -155,6 +156,11 @@ def scan_key(name: str) -> str:
     return name
 
 
+def may_show_face(name: str) -> bool:
+    """True for TOF, angiography and CT names, whose image values are never read."""
+    return re.search(r"tof|angio|(^|[_-])ct([_.-]|$)", name.lower()) is not None
+
+
 def find_grid(name: str, images: dict[str, list[Path]]) -> tuple[Grid | None, str]:
     """Grid of the image a name refers to: exact name first, then an abbreviation if its candidates agree."""
     exact = images.get(name, [])
@@ -260,7 +266,7 @@ def close_loops(recs: list[Record]) -> None:
 def judge(r: Record) -> tuple[str, str]:
     """Verdict and reason."""
     if r.kind == "t4":
-        return "unknown", "4dfp transform, not FSL; usable only after conversion with the 4dfp conventions"
+        return "unknown", "4dfp transform, not FSL; conversion may be lossy and needs a round-trip test with 4dfp tools"
     if r.m is None:
         return "unusable", "not a 4 x 4 text matrix (MATLAB data or other text)"
     det, ortho = rigidity(r.m)
@@ -312,7 +318,9 @@ def inventory(roots: list[Path], depth: int = 5, overlap: bool = False) -> list[
             if r.src is not None and r.ref is not None:
                 r.world = fsl_to_world(m, r.src, r.ref)
                 r.row["rot_deg_world"] = f"{rotation(r.world)[0]:.2f}"
-                if overlap:
+                if overlap and any(may_show_face(g.path.name) for g in (r.src, r.ref)):
+                    r.row["overlap"] = "not run: TOF or CT, may not be de-faced"
+                elif overlap:
                     r.row["_scores"] = overlap_scores(m, r.src, r.ref)
                     r.row["overlap"] = " ".join(f"{k}={v:.4f}" for k, v in r.row["_scores"].items())
         recs.append(r)
