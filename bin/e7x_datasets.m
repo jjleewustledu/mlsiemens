@@ -4,7 +4,9 @@ function p = e7x_datasets(key)
 %  by default D:\CCIR_01211.  key "log" returns the folder of run logs and measurements.
 %
 %  Human sessions are found by the name of their listmode folder (lm-co2, lm-oo2, lm-ho2,
-%  lm-fdg), so that no session date is written here (requirement D-3).
+%  lm-fdg), so that no session date is written here (requirement D-3).  The human subject
+%  is the site configuration's "e7x_subject" (mlsiemens.SiteConfig), kept outside this
+%  repository.
 
 arguments
     key (1,1) string
@@ -25,9 +27,9 @@ switch key
     case "fdgwater"
         pattern = fullfile(src, "sub-phantomFDGwater", "ses-*", "lm");
     case {"co", "oo", "ho"}
-        pattern = fullfile(src, "sub-108007", "ses-*", "lm-" + key + "2");
+        pattern = fullfile(src, "sub-" + mlsiemens.SiteConfig.id("e7x_subject"), "ses-*", "lm-" + key + "2");
     case "fdg"
-        pattern = fullfile(src, "sub-108007", "ses-*", "lm-fdg");
+        pattern = fullfile(src, "sub-" + mlsiemens.SiteConfig.id("e7x_subject"), "ses-*", "lm-fdg");
     otherwise
         error("mlsiemens:ValueError", "%s: unknown dataset %s", stackstr(), key)
 end

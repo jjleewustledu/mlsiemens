@@ -253,13 +253,13 @@ classdef JSReconBuilder < handle & mlsystem.IHandle
         end
         function unpack_listmode_zip(this, workdir)
             %% Unpacks listmode from pwd, which must be the trunk of a filetree containing packed listmode.
-            %  ptd ~ e.g., 108007.PT.Head_CCIR_1211_FDG_(Adult).602.PET_LISTMODE.2021.02.23.14.04.04.508000.2.0.105550091.ptd
+            %  ptd ~ e.g., <sub>.PT.<protocol>.602.PET_LISTMODE.<yyyy.MM.dd.HH.mm.ss.SSSSSS>.2.0.<n>.ptd
             %        PET_CALIBRATION
             %        PET_COUNTRATE
             %        PET_EM_SINO
             %        PET_LISTMODE
             %        PETCT_SPL
-            %  ptr ~ e.g., 108007.CT.Head_CCIR_1211_FDG_(Adult).601.RAW.20210219.161010.182998.2021.02.23.14.04.09.523000.105588078.ptr
+            %  ptr ~ e.g., <sub>.CT.<protocol>.601.RAW.<yyyyMMdd.HHmmss.SSSSSS>.<yyyy.MM.dd.HH.mm.ss.SSSSSS>.<n>.ptr
 
             arguments
                 this mlsiemens.JSReconBuilder

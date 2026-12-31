@@ -31,8 +31,8 @@ Unit tests: 29 pass (`Test_E7Interfile`, `Test_E7Recon`), MATLAB R2026b.
 |---|---|---|
 | `o15air` | `sub-phantomO15air/ses-*/lm` | AC CT, series 2, 500 mm |
 | `fdgwater` | `sub-phantomFDGwater/ses-*/lm` | AC CT, series 3, 500 mm (series 2 is a topogram in that session) |
-| `co`, `oo`, `ho` | `sub-108007/ses-*/lm-co2`, `lm-oo2`, `lm-ho2` | AC CT, series 2, 500 mm (restaged; was brain CT) |
-| `fdg` | `sub-108007/ses-*/lm-fdg` | AC CT, series 2, 500 mm (restaged) |
+| `co`, `oo`, `ho` | `sub-<e7x_subject>/ses-*/lm-co2`, `lm-oo2`, `lm-ho2` | AC CT, series 2, 500 mm (restaged; was brain CT) |
+| `fdg` | `sub-<e7x_subject>/ses-*/lm-fdg` | AC CT, series 2, 500 mm (restaged) |
 
 The operator also placed AC CT and brain CT DICOMs beside the listmode in `rawdata`, as folders
 `2` and `3` under each `PET_Raw_Data_0602`.
@@ -82,7 +82,7 @@ When the operator says resume:
   rotated 180 degrees about the anterior-posterior axis for head-first. Default is now correct
   for both; `BrainMoCo2.legacy_flip(true)` or `MLSIEMENS_LEGACY_FLIP=1` reproduces the old
   products. The operator asked for exactly this default and switch.
-- **sub-108007 was feet-first in its first TriplePack and head-first in its second.** The CO and
+- **sub-<e7x_subject> was feet-first in its first TriplePack and head-first in its second.** The CO and
   HO scans of this campaign are head-first; OO and FDG are unchecked.
 - **Sidecars** are already built from the e7 headers by `E7Interfile` (not the
   `vision_zeros` template). The operator's request for a separate repair session was dropped

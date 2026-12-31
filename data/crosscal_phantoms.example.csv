@@ -1,0 +1,4 @@
+sub,status,lm_folder,lm_pattern,dcm_folder,ct_series,series_pet,ses,notes
+000001,staged,000001_000001_EXAMPLE,*PET_LISTMODE*.ptd,000001/EXAMPLE,2,2;3,20000102030405,"made-up row: a phantom session with an AC CT (series 2) and a display CT (series 3)"
+000002,ready,000002_000002_EXAMPLE,*PET_LISTMODE*.ptd,000002/EXAMPLE,15,15;16;17;18,20000103040506,"made-up row: a phantom scanned at the end of a subject's session"
+000003,blocked_no_lm,,,000003/EXAMPLE,3,2;3;4;6,20000104050607,"made-up row: listmode not found"

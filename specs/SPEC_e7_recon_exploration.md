@@ -39,9 +39,11 @@ campaign must satisfy. A completed acceptance criterion is marked ✅.
 
 - **S-1.** The campaign MUST cover [15O]CO, [15O]O2, [15O]H2O and [18F]FDG on the Biograph
   Vision 600 with e7 tools, JSRecon12 and BMC as driven by `mlsiemens.E7Recon`.
-- **S-2.** Human data MUST be limited to subject `sub-108007`, and to its last four listmode
+- **S-2.** Human data MUST be limited to subject `sub-<e7x_subject>`, and to its last four listmode
   acquisitions: the CO, OO and HO of the second TriplePack and the FDG acquisition.
-- **S-3.** The first TriplePack of `sub-108007` MUST NOT be reconstructed for this campaign.
+  `<e7x_subject>` stands for the subject's number, which is kept in the site configuration
+  (`mlsiemens.SiteConfig`, key `e7x_subject`) and not in tracked files (D-3).
+- **S-3.** The first TriplePack of `sub-<e7x_subject>` MUST NOT be reconstructed for this campaign.
 - **S-4.** Phantom data MUST include the [18F]FDG line source in tap water and the [15O]water
   line source in air. The water-filled [15O]water line source MUST be included once its
   listmode is retrieved.
@@ -185,7 +187,7 @@ campaign must satisfy. A completed acceptance criterion is marked ✅.
 
 ## 11. Open questions
 
-1. Is there an arterial reference for `sub-108007` against which IDIFs can be compared?
+1. Is there an arterial reference for `sub-<e7x_subject>` against which IDIFs can be compared?
 2. Where does the line-spread analysis code live, and does it run on the reconstruction host?
 3. Does BMC.js accept matrix 220 (P-5)?
 4. What is the duration of the FDG listmode, which is small at 4.0 GB?

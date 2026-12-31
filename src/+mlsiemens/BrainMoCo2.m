@@ -605,7 +605,7 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             if state ~= "patched"
                 warning("mlsiemens:RuntimeWarning", ...
                     "%s: %s is %s; its Dynamic BMC collection copies every frame once per frame " + ...
-                    "(~97 GB per 29-frame start for sub-108293).  Add ""break;"" after the " + ...
+                    "(~97 GB per 29-frame start for one session).  Add ""break;"" after the " + ...
                     "dynamic_mc wildcard CopyFile, as on MATTA 2026-10-31.", stackstr(), bmc_js, state)
             end
         end
@@ -1320,7 +1320,7 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             %  opts.clean:  afterwards, build_clean() removes the listmode copies made per tag.
             %  opts.nifti_only:  skip e7; rebuild NIfTI products from existing e7 images.
             %  The listmode must span max(starts) + sum(taus) and static_tau, e.g., 305 s for
-            %  sub-108293's bottle of 2021-04-21.  Defaults reproduce the former moving averages only.
+            %  a cross-calibration bottle.  Defaults reproduce the former moving averages only.
 
             arguments
                 source_lm_path {mustBeFolder}
@@ -2353,7 +2353,7 @@ classdef BrainMoCo2 < handle & mlsystem.IHandle
             %  ses_path/lm-*/CT.  state "measured" with SeriesNumber, SeriesDescription,
             %  ReconstructionDiameter (FOV, mm), ConvolutionKernel, AcquisitionTime, TableHeight;
             %  else state "unmeasured" with the reason, never an empty pass.  Distinguishes the
-            %  500-mm "AC CT" from the 300-mm display CT, which crops the couch (SPEC-TRACE-108293).
+            %  500-mm "AC CT" from the 300-mm display CT, which crops the couch (SPEC-TRACE).
 
             %  opts.lm_folder:  the working listmode folder of the run, e.g., "lm-co2-start0"; its CT
             %      is preferred, so that sessions with several listmode folders report their own.

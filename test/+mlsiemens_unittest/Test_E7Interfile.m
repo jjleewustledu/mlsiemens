@@ -44,8 +44,8 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             this.verifyEqual(j.Radiopharmaceutical, "Solution")
             this.verifyEqual(j.RadionuclideHalfLife, 6586.2)
             this.verifyEqual(j.InjectedRadioactivity, 7.03e7)
-            this.verifyEqual(j.InjectionStartDateTime, "2021-04-21T22:45:00")  % console clock, no "Z"
-            this.verifyEqual(j.DecayCorrectionReferenceDateTime, "2021-04-21T23:08:22")
+            this.verifyEqual(j.InjectionStartDateTime, "2000-07-01T22:45:00")  % console clock, no "Z"
+            this.verifyEqual(j.DecayCorrectionReferenceDateTime, "2000-07-01T23:08:22")
             this.verifyEqual(j.InjectionStartRelativeToStudy, -1402)
             this.verifyEqual(j.DecayCorrectionReferenceRelativeToStudy, 0)
             this.verifyTrue(j.ImageDecayCorrected)
@@ -207,13 +207,13 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             % Windows paths and "%" must survive mlfourd's json writer as valid JSON
             proto = mlsiemens.BrainMoCo2.ic_prototype(v_fqfn=this.v_fqfn);
             ifc = proto.imagingFormat;
-            ifc.json_metadata.E7Interfile.v = "D:\CCIR_01211\sourcedata\sub-108293\x_000_000.v";
+            ifc.json_metadata.E7Interfile.v = "D:\CCIR_01211\sourcedata\sub-1\x_000_000.v";
             ifc.json_metadata.Note = "100% of counts \n literal";
             ifc.filepath = this.tmp;
             ifc.fileprefix = "winpath";
             ifc.save();
             j = jsondecode(fileread(fullfile(this.tmp, "winpath.json")));
-            this.verifyEqual(j.E7Interfile.v, 'D:\CCIR_01211\sourcedata\sub-108293\x_000_000.v')
+            this.verifyEqual(j.E7Interfile.v, 'D:\CCIR_01211\sourcedata\sub-1\x_000_000.v')
             this.verifyEqual(j.Note, '100% of counts \n literal')
         end
 
@@ -331,7 +331,7 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             mkdir(this.tmp);
             this.addTeardown(@() rmdir(this.tmp, "s"))
 
-            % synthetic e7 image, 4 x 6 x 3, with headers modeled on sub-108293's bottle phantom
+            % synthetic e7 image, 4 x 6 x 3, with headers modeled on a bottle phantom's
             this.v_fqfn = fullfile(this.tmp, "lm-start0-BMC-LM-00-ac_mc_000_000.v");
             fid = fopen(this.v_fqfn, "w", "ieee-le");
             fwrite(fid, ones(1, 4*6*3, "single"), "single");
@@ -339,14 +339,14 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
             writelines([ ...
                 "!INTERFILE:="
                 "!originating system:=1208"
-                "%study date (yyyy:mm:dd):=2021:04:21"
+                "%study date (yyyy:mm:dd):=2000:07:01"
                 "%study time (hh:mm:ss GMT+00:00):=23:08:22"
                 "isotope name:=F-18"
                 "isotope gamma halflife (sec):=6586.2"
                 "isotope branching factor:=0.9673"
                 "radiopharmaceutical:=Solution"
                 "tracer activity at time of injection (Bq):=7.03e+007"
-                "%tracer injection date (yyyy:mm:dd):=2021:04:21"
+                "%tracer injection date (yyyy:mm:dd):=2000:07:01"
                 "%tracer injection time (hh:mm:ss GMT+00:00):=22:45:00"
                 "%patient orientation:=HFS"
                 "matrix size[1]:=4"
@@ -357,7 +357,7 @@ classdef Test_E7Interfile < matlab.unittest.TestCase
                 "scale factor (mm/pixel) [3]:=1.64557"
                 "quantification units:=Bq/ml"
                 "%decay correction:=reftime"
-                "%decay correction reference date (yyyy:mm:dd):=2021:04:21"
+                "%decay correction reference date (yyyy:mm:dd):=2000:07:01"
                 "%decay correction reference time (hh:mm:ss GMT+00:00):=23:08:22"
                 "method of reconstruction:=TOF-PSF-OP-OSEM"
                 "number of iterations:=4"

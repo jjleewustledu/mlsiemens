@@ -23,12 +23,12 @@ classdef Test_JSReconBuilder < matlab.unittest.TestCase
             med = this.bk.make_bids_med();
 
             this.verifyEqual(med.scansDir, ...
-                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-108306/ses-20230227"))
+                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-" + mlsiemens.SiteConfig.id("sub_33") + "/ses-" + mlsiemens.SiteConfig.id("ses_37")))
             this.verifyEqual(med.scansPath, ...
-                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-108306/ses-20230227"))
-            this.verifyEqual(med.scansFolder, "ses-20230227")
+                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-" + mlsiemens.SiteConfig.id("sub_33") + "/ses-" + mlsiemens.SiteConfig.id("ses_37")))
+            this.verifyEqual(med.scansFolder, "ses-" + mlsiemens.SiteConfig.id("ses_37"))
             this.verifyEqual(med.scanPath, ...
-                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-108306/ses-20230227/etc"))
+                fullfile(getenv("SINGULARITY_HOME"), "CCIR_01211/rawdata/sub-" + mlsiemens.SiteConfig.id("sub_33") + "/ses-" + mlsiemens.SiteConfig.id("ses_37") + "/etc"))
             this.verifyEqual(med.scanFolder, "etc")
         end
         function test_jsrecon_builder(this)
@@ -89,7 +89,7 @@ classdef Test_JSReconBuilder < matlab.unittest.TestCase
         function setupJSReconBuilder(this)
             import mlsiemens.*
             fqfn = fullfile(getenv("SINGULARITY_HOME"), ...
-                "CCIR_01211", "rawdata", "sub-108306", "ses-20230227", "etc", "session_description.nii.gz");
+                "CCIR_01211", "rawdata", "sub-" + mlsiemens.SiteConfig.id("sub_33"), "ses-" + mlsiemens.SiteConfig.id("ses_37"), "etc", "session_description.nii.gz");
             if ~isfile(fqfn)
                 ensuredir(myfileparts(fqfn));
                 mysystem("touch "+fqfn);
