@@ -16,21 +16,21 @@ classdef Test_BiographData < matlab.unittest.TestCase
         doseAdminDatetimeOO  = datetime(2019,5,23,12,40,17, 'TimeZone', mlpipeline.ResourcesRegistry.instance().preferredTimeZone);
         doseAdminDatetimeHO  = datetime(2019,5,23,13,0,52,  'TimeZone', mlpipeline.ResourcesRegistry.instance().preferredTimeZone);
         doseAdminDatetimeFDG = datetime(2019,5,23,13,30,09, 'TimeZone', mlpipeline.ResourcesRegistry.instance().preferredTimeZone);        
-        fqfnRadMeas = fullfile(getenv('CCIR_RAD_MEASUREMENTS_DIR'), 'CCIRRadMeasurements 2019may23.xlsx')
+        fqfnRadMeas = fullfile(getenv('CCIR_RAD_MEASUREMENTS_DIR'), ['CCIRRadMeasurements ' char(mlsiemens.SiteConfig.id("mmr_date_02")) '.xlsx'])
         radMeas
  		registry        
         sesd_fdg
-        sesf_fdg = 'CCIR_00559/ses-E03056/FDG_DT20190523132832.000000-Converted-AC';
-        sesp_fdg = fullfile(getenv('SINGULARITY_HOME'), 'CCIR_00559/ses-E03056/FDG_DT20190523154204.000000-Converted-AC'); 
+        sesf_fdg = ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/FDG_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_04")) '.000000-Converted-AC'];
+        sesp_fdg = fullfile(getenv('SINGULARITY_HOME'), ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/FDG_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_05")) '.000000-Converted-AC']); 
         sesd_ho
-        sesf_ho  = 'CCIR_00559/ses-E03056/HO_DT20190523125900.000000-Converted-AC';
-        sesp_ho  = fullfile(getenv('SINGULARITY_HOME'), 'CCIR_00559/ses-E03056/HO_DT20190523125900.000000-Converted-AC');        
+        sesf_ho  = ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/HO_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_03")) '.000000-Converted-AC'];
+        sesp_ho  = fullfile(getenv('SINGULARITY_HOME'), ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/HO_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_03")) '.000000-Converted-AC']);        
         sesd_oo
-        sesf_oo  = 'CCIR_00559/ses-E03056/OO_DT20190523123738.000000-Converted-AC';
-        sesp_oo  = fullfile(getenv('SINGULARITY_HOME'), 'CCIR_00559/ses-E03056/OO_DT20190523123738.000000-Converted-AC');        
+        sesf_oo  = ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/OO_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_02")) '.000000-Converted-AC'];
+        sesp_oo  = fullfile(getenv('SINGULARITY_HOME'), ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/OO_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_02")) '.000000-Converted-AC']);        
         sesd_oc
-        sesf_oc  = 'CCIR_00559/ses-E03056/OC_DT20190523122016.000000-Converted-AC';
-        sesp_oc  = fullfile(getenv('SINGULARITY_HOME'), 'CCIR_00559/ses-E03056/OC_DT20190523122016.000000-Converted-AC');
+        sesf_oc  = ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/OC_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_01")) '.000000-Converted-AC'];
+        sesp_oc  = fullfile(getenv('SINGULARITY_HOME'), ['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/OC_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_01")) '.000000-Converted-AC']);
  		testObj
  	end
 

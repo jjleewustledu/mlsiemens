@@ -14,7 +14,7 @@ classdef Test_VideenAutoradiography < matlab.unittest.TestCase
  	
 
 	properties
-        % from '/Volumes/SeagateBP4/cvl/np755/mm01-007_p7267_2008jun16/bayesian_pet'
+        % from '/Volumes/SeagateBP4/cvl/np755/<session>/bayesian_pet'
         % whole-brain CBF = 56.417 mL/100g/min on vidi, 40% uthresh
         %                 = 0.00987298 1/s        
         %              af = 2.035279E-06 from metcalc
@@ -48,7 +48,7 @@ classdef Test_VideenAutoradiography < matlab.unittest.TestCase
 		function setupVideenAutoradiography(this)
  			import mlderdeyn.* mlsiemens.*;
             studyd = StudyDataSingleton.instance;
-            sessp = fullfile(studyd.subjectsDir, 'mm01-007_p7267_2008jun16', '');
+            sessp = fullfile(studyd.subjectsDir, char(mlsiemens.SiteConfig.id("ecat_session_01")), '');
             this.sessionData = SessionData('studyData', studyd, 'sessionPath', sessp);
  			this.testObj_ = VideenAutoradiography( ...
                 'sessionData', this.sessionData, ...

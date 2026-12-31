@@ -85,7 +85,7 @@ classdef Test_XlsxObjScanData < matlab.unittest.TestCase
             sessd_ = this.sessd;
             obj = XlsxObjScanData('sessionData', sessd_);
             this.verifyEqual(obj.fqfilename, ...
-                fullfile(getenv('CCIR_RAD_MEASUREMENTS_DIR'), 'CCIRRadMeasurements 2016sep23.xlsx'));
+                fullfile(getenv('CCIR_RAD_MEASUREMENTS_DIR'), ['CCIRRadMeasurements ' char(mlsiemens.SiteConfig.id("mmr_date_01")) '.xlsx']));
         end
         function test_mMR(this)
             disp(this.testObj.mMR);
@@ -110,7 +110,7 @@ classdef Test_XlsxObjScanData < matlab.unittest.TestCase
  			import mlsiemens.* mlraichle.*;
             this.sessd = SessionData( ...
                 'studyData', StudyData, ...
-                'sessionPath', fullfile(this.subjectsDir, 'HYGLY28', ''));
+                'sessionPath', fullfile(this.subjectsDir, char(mlsiemens.SiteConfig.id("mmr_subject_01")), ''));
  			this.testObj_ = XlsxObjScanData( ...
                 'sessionData', this.sessd, ...
                 'fqfilename', this.fqfilename);

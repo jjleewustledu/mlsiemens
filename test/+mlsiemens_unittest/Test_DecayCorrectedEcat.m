@@ -16,16 +16,16 @@ classdef Test_DecayCorrectedEcat < matlab.unittest.TestCase
 	properties 
         fact = 0.972559020531241436025027269352
  		testObj 
-        unittest_home = fullfile(getenv('ARBELAEZ'), 'jjlee', 'GluT', 'p8047_JJL', 'PET', 'scan1', '')
+        unittest_home = fullfile(getenv('ARBELAEZ'), 'jjlee', 'GluT', [char(mlsiemens.SiteConfig.id("ecat_subject_02")) '_JJL'], 'PET', 'scan1', '')
  	end 
 
 	methods (Test) 
         function test_load(this)
-            newObj = mlsiemens.DecayCorrectedEcat.load('p8047gluc1', 'isotope', '11C');
+            newObj = mlsiemens.DecayCorrectedEcat.load([char(mlsiemens.SiteConfig.id("ecat_subject_02")) 'gluc1'], 'isotope', '11C');
             this.verifyEqual(this.testObj.counts, newObj.counts);
         end
         function test_ctor(this)
-            this.verifyEqual(this.testObj.fqfilename, fullfile(this.unittest_home, 'p8047gluc1_decayCorrect.nii.gz'));
+            this.verifyEqual(this.testObj.fqfilename, fullfile(this.unittest_home, [char(mlsiemens.SiteConfig.id("ecat_subject_02")) 'gluc1_decayCorrect.nii.gz']));
             this.verifyEqual(this.testObj.scanIndex, 1);
             this.verifyEqual(this.testObj.tracer, 'gluc');
             this.verifyEqual(size(this.testObj, 4), 44);
@@ -52,7 +52,7 @@ classdef Test_DecayCorrectedEcat < matlab.unittest.TestCase
         end
         function test_header(this)
             this.verifyEqual(this.testObj.header.doseAdminDatetime, 18.933);
-            this.verifyEqual(this.testObj.header.string(1:25), 'rec p8047gluc1_frames.img');
+            this.verifyEqual(this.testObj.header.string(1:25), ['rec ' char(mlsiemens.SiteConfig.id("ecat_subject_02")) 'gluc1_frames.img']);
             this.verifyEqual(this.testObj.header.frame(4), 5);
             this.verifyEqual(this.testObj.header.start(4), 120);
             this.verifyEqual(this.testObj.header.duration(4), 30);
@@ -81,7 +81,7 @@ classdef Test_DecayCorrectedEcat < matlab.unittest.TestCase
             this = this@matlab.unittest.TestCase;
             cd(this.unittest_home);
             import mlsiemens.* mlfourd.*;
- 			this.testObj = DecayCorrectedEcat(NIfTId.load('p8047gluc1.nii.gz'), 'isotope', '11C'); 
+ 			this.testObj = DecayCorrectedEcat(NIfTId.load([char(mlsiemens.SiteConfig.id("ecat_subject_02")) 'gluc1.nii.gz']), 'isotope', '11C'); 
         end
     end
     

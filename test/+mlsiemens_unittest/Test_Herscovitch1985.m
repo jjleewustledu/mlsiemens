@@ -25,13 +25,13 @@ classdef Test_Herscovitch1985 < matlab.unittest.TestCase
         ooPeakTime  = 0  
         
         aif
-        crv = 'HYGLY28_VISIT_2_23sep2016_D1.crv'
-        crvCal = 'HYGLY28_VISIT_2_23sep2016_twilite_cal_D1.crv'
+        crv = [char(mlsiemens.SiteConfig.id("mmr_subject_01")) '_VISIT_2_' char(mlsiemens.SiteConfig.id("mmr_date_03")) '_D1.crv']
+        crvCal = [char(mlsiemens.SiteConfig.id("mmr_subject_01")) '_VISIT_2_' char(mlsiemens.SiteConfig.id("mmr_date_03")) '_twilite_cal_D1.crv']
         mand
         mask
         scanner
         sessd 
-        sessf = 'HYGLY28'
+        sessf = char(mlsiemens.SiteConfig.id("mmr_subject_01"))
         t1
  		testObj
         vnum = 2
@@ -80,7 +80,7 @@ classdef Test_Herscovitch1985 < matlab.unittest.TestCase
             this = this.configTracerState('OO');
             twilite.OO.times = this.aif.times(this.aif.index0:this.aif.indexF);
             twilite.OO.specificActivity = this.aif.specificActivity(this.aif.index0:this.aif.indexF);  %#ok<STRNU>
-            save('twilite', fullfile(mlraichle.StudyRegistry.instance.subjectsDir, 'HYGLY28', 'V2', 'twilite.mat'));
+            save('twilite', fullfile(mlraichle.StudyRegistry.instance.subjectsDir, char(mlsiemens.SiteConfig.id("mmr_subject_01")), 'V2', 'twilite.mat'));
         end
         function test_plotAifHO(this)
             this = this.configTracerState('HO');
