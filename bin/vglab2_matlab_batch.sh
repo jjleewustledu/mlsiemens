@@ -8,7 +8,7 @@
 #   ssh vglab2.neuroimage.wustl.edu \
 #     'nohup ~/MATLAB-Drive/mlsiemens/bin/vglab2_matlab_batch.sh <tag> <TestClass/procedure> [VAR=value ...] \
 #        >/dev/null 2>&1 </dev/null &'
-#   e.g. stage_108284 Test_JSReconBuilder_Win/test_BMCBuilder_build_crosscal_manifest SUBS=108284
+#   e.g. stage_phantom Test_JSReconBuilder_Win/test_BMCBuilder_build_crosscal_manifest SUBS=<sub>
 # then poll for $LOGDIR/<tag>.done.
 set -u
 tag="$1"; test="$2"; shift 2

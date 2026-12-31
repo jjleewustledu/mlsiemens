@@ -59,7 +59,7 @@ classdef Test_BrainMoCo2 < matlab.unittest.TestCase
 
         function test_umap_source(this)
             % sidecars name the CT series that built the mu-map; absence is "unmeasured", not a pass
-            ses = fullfile(this.tmp, "sub-1", "ses-20230220122457");
+            ses = fullfile(this.tmp, "sub-1", "ses-20000102032457");
             mkdir(fullfile(ses, "lm"));
             s = mlsiemens.BrainMoCo2.umap_source(ses);
             this.verifyEqual(s.state, "unmeasured")
@@ -69,7 +69,7 @@ classdef Test_BrainMoCo2 < matlab.unittest.TestCase
             md = struct('SOPClassUID', ct_sop, 'MediaStorageSOPClassUID', ct_sop, ...
                 'Modality', 'CT', 'SeriesNumber', 2, 'SeriesDescription', 'AC   CT Brain  3.0  Hr38', ...
                 'ReconstructionDiameter', 500, 'ConvolutionKernel', 'Hr38f', 'TableHeight', 99, ...
-                'AcquisitionDate', '20230220', 'AcquisitionTime', '122348.150000');
+                'AcquisitionDate', '20000102', 'AcquisitionTime', '032348.150000');
             dicomwrite(zeros(4, 4, "uint16"), fullfile(ses, "lm", "CT", "a.dcm"), md, CreateMode="Copy");
             s = mlsiemens.BrainMoCo2.umap_source(ses);
             this.verifyEqual(s.state, "measured")

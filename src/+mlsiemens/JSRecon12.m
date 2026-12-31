@@ -216,7 +216,7 @@ classdef JSRecon12 < handle & mlsystem.IHandle
             arguments
                 dtor = []
                 opts.ListmodeFolder {mustBeTextScalar} = ""
-                opts.ParentFolder {mustBeFolder} = "D:\MyBMCProject\+Input\sub-108293\ses-20210421"
+                opts.ParentFolder {mustBeFolder} = "D:\MyBMCProject\+Input\sub-" + mlsiemens.SiteConfig.id("sub_29") + "\ses-" + mlsiemens.SiteConfig.id("ses_03")
                 opts.ParamsFile {mustBeFiles} = "C:\JSRecon12\JSRecon_params.txt"
                 opts.scanner {mustBeTextScalar} = "vision"
                 opts.tracer {mustBeTextScalar} = "fdg"

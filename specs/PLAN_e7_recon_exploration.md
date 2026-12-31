@@ -71,12 +71,12 @@ first purpose of Phase 1.
 | O-15 water phantom, in air | `Phantom3_015_water_phantom_20160226` | 0.5 GB | about 360 s; decays through a count ladder |
 | FDG phantom in tap water | `FDGphantom+tap_water_FDGphantom+tap_water` | 31.8 GB | 1800 s |
 | O-15 phantom, water-filled | not yet present | — | manual retrieval from archive expected about 2027-01-04 |
-| Human, CO | `sub-108007`, second TriplePack, 1st listmode | 5.2 GB | |
-| Human, OO | `sub-108007`, second TriplePack, 2nd listmode | 4.1 GB | |
-| Human, HO | `sub-108007`, second TriplePack, 3rd listmode | 4.4 GB | |
-| Human, FDG | `sub-108007`, FDG acquisition | 4.0 GB | small for FDG; confirm its duration in Phase 0 |
+| Human, CO | `sub-<e7x_subject>`, second TriplePack, 1st listmode | 5.2 GB | |
+| Human, OO | `sub-<e7x_subject>`, second TriplePack, 2nd listmode | 4.1 GB | |
+| Human, HO | `sub-<e7x_subject>`, second TriplePack, 3rd listmode | 4.4 GB | |
+| Human, FDG | `sub-<e7x_subject>`, FDG acquisition | 4.0 GB | small for FDG; confirm its duration in Phase 0 |
 
-The first TriplePack of `sub-108007` (its first CO, OO and HO) is out of scope.
+The first TriplePack of `sub-<e7x_subject>` (its first CO, OO and HO) is out of scope.
 
 ### 2.4 Tools and host
 
@@ -146,7 +146,7 @@ Limits of the phantoms:
 Delivers: a kernel table by recipe and nuclide; the lowest counts per frame at which each
 recipe holds; a shortlist of at most three recipes per nuclide.
 
-### Phase 2. Human scans, sub-108007 (3 to 5 days)
+### Phase 2. Human scans, sub-<e7x_subject> (3 to 5 days)
 
 Phase 2 does not wait for 1d. Until 1d is done, the O-15 shortlist keeps at least one recipe
 with PSF modelling and one without.
@@ -218,4 +218,4 @@ frames at four iterations, five in parallel; that is roughly 35 min per run.
 | Retrieve listmode of the water-filled O-15 phantom from archive | operator | about 2027-01-04 |
 | Confirm that matrix 220 runs through BMC.js | Phase 0.6 | |
 | Locate the line-spread analysis code and confirm it runs on the reconstruction host | Phase 0 | |
-| Decide whether an arterial reference exists for sub-108007 to compare IDIFs against | operator | before 2d |
+| Decide whether an arterial reference exists for sub-<e7x_subject> to compare IDIFs against | operator | before 2d |

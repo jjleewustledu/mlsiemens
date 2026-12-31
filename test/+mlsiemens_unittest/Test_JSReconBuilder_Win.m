@@ -38,9 +38,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         function test_BMCBuilder_build_all_phantoms(this)
 
             % specify subjects and their info
-            sub_nums = [ ...
-                109001; 109002; 109003; 109004; 109005];
-            sub_nums = string(sub_nums);
+            sub_nums = mlsiemens.SiteConfig.ids("subs_phantoms")';
             sub_nums = sort(sub_nums);
             PET_ID_0 = { ...
                 'FDG_Phantom_20260202'; ...
@@ -109,7 +107,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
 
         function test_BMCBuilder_build_crosscal_manifest(this)
-            %% stages "ready" phantoms of data/crosscal_phantoms.csv on vglab2; set env SUBS
+            %% stages "ready" phantoms of the site configuration's crosscal_phantoms.csv on vglab2; set env SUBS
             %  (space-separated) to restrict.  Each staged session gets lm/{listmode, norm, CT}.
             %  Run via bin/vglab2_matlab_batch.sh; then MATTA pulls with scp -O -r -p.
 
@@ -145,29 +143,29 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
 
         function test_BMCBuilder_build_crosscal(this)
-            %% stages sub-108293's cross-calibration bottle phantom ([18F]FDG in tap water, 5 min),
-            %  the last listmode of 2021-04-21, into sourcedata/sub-108293/ses-20210421170822
+            %% stages sub-<sub>'s cross-calibration bottle phantom ([18F]FDG in tap water, 5 min),
+            %  the last listmode of its day, into sourcedata/sub-<sub>/ses-<yyyyMMddHHmmss>
             %  without restaging or overwriting the subject's own sessions of that day.
             %  Run on vglab2; then rsync -aL the session to the e7 box.
             %
-            %  ses-20210421170822 is the listmode's own start, as for every BMC session; the vendor
-            %  static recon (series 18) starts 5 min later, at 17:13:25.
+            %  ses-<yyyyMMddHHmmss> is the listmode's own start, as for every BMC session; the vendor
+            %  static recon (series 18) starts 5 min later.
             %
             %  CT:  this study holds two CT pairs, each AC (H30f) + H.U. (J30f):
-            %      series 2, 3  at 14:12:46, before the subject's CO/OO/HO/FDG scans
-            %      series 15, 16 at 17:07:31, before the phantom listmode at 17:08:22
+            %      series 2, 3,   before the subject's CO/OO/HO/FDG scans
+            %      series 15, 16, about 1 min before the phantom listmode
             %  so the phantom's CT in H.U. is series 16.
 
             setenv("SINGULARITY_HOME", "/vgpool02/data2/jjlee/stage")  % CHPC retired; cf. bmcbuilder/stage_sourcedata_vglab2.m
-            sub_num = "108293";
-            ses = "ses-20210421170822";
+            sub_num = mlsiemens.SiteConfig.id("sub_29");
+            ses = "ses-" + mlsiemens.SiteConfig.id("ses_10");
             ct_series = 16;
 
             bmcb = mlsiemens.BrainMoCoBuilder.construct_bmcbuilder_phantom( ...
                 sub_num, ...
-                lm_folder="108293_108293_MAG_20210421", ...
-                dcm_folder=fullfile("108293", "MAG_20210421"), ...
-                lm_pattern="108293.PT.Head_CCIR_1211_TriplePack_(Adult).602.PET_LISTMODE.2021.04.23.11.59.28.878000.2.0.16459587.ptd", ...
+                lm_folder=mlsiemens.SiteConfig.id("lm_folder_01"), ...
+                dcm_folder=fullfile(sub_num, mlsiemens.SiteConfig.id("dcm_session_01")), ...
+                lm_pattern=mlsiemens.SiteConfig.id("lm_file_01"), ...
                 ct_series=ct_series, ...
                 series_pet=["15", "16", "17", "18"]);
 
@@ -188,13 +186,13 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             this.verifyNotEmpty(mglob(fullfile(ses_path, "pet", "*FDG_Static-18.nii.gz")))
 
             % and nothing under the date-only session shared with the subject's scans
-            this.verifyFalse(isfolder(fullfile(bmcb.sourcedata, "sub-" + sub_num, "ses-20210421")))
+            this.verifyFalse(isfolder(fullfile(bmcb.sourcedata, "sub-" + sub_num, "ses-" + mlsiemens.SiteConfig.id("ses_03"))))
         end
 
         function test_build_grid_search_of_phantom(this)
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
-            path = fullfile("D:", "CCIR_01211", "sourcedata", "sub-109002", "ses-20260212143457", "lm");
+            path = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_46"), "ses-" + mlsiemens.SiteConfig.id("ses_63"), "lm");
             tracer = "pib";
             taus = [4 8 16 32 64 128 256 512 768 17];  % 1805 sec available
             tic
@@ -207,19 +205,14 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         function test_BMCBuilder_build_all_jeremydti(this)
 
             % specify subjects and their info
-            % problems:  108087,             108301 may be missing ct for FDG
-            % complete:  108197, 108219,     108240, 108313, 108314
-            sub_nums = [ ...
-                108237, 108246, 108250, 108254, 108303, 108324, 108325, 108326];
-            sub_nums = string(sub_nums);
+            sub_nums = mlsiemens.SiteConfig.ids("subs_jeremydti");
             sub_nums = sort(sub_nums);
             ld = load("~/mnt/CHPC_scratch/Singularity/CCIR_01211/JeremyDTI+Schaeffer_info.mat");
             T_ori = ld.jeremy_dti_schaeffer_info;
-            PET_ID = {'108240_20230821'; '108301_WMH_PET_20230828'};
-            MRI_ID = {'108240_MR2_20220812'; '108301_MR20210323143736'};
-            T1_PATH = { ...
-                '/data/nil-bluearc/vlassenko/Pipeline/Projects/MRI/Reprocess/108240_MR2_20220812/Anatomical/Volume/T1/108240_MR2_20220812_T1.nii.gz'; ...
-                '/data/nil-bluearc/vlassenko/Pipeline/Projects/MRI/Reprocess/108301_MR20210323143736/Anatomical/Volume/T1/108301_MR20210323143736_T1.nii.gz'};
+            PET_ID = cellstr(mlsiemens.SiteConfig.ids("pet_ids_01")');
+            MRI_ID = cellstr(mlsiemens.SiteConfig.ids("mri_ids_01")');
+            T1_PATH = cellfun(@(m) ['/data/nil-bluearc/vlassenko/Pipeline/Projects/MRI/Reprocess/' m ...
+                '/Anatomical/Volume/T1/' m '_T1.nii.gz'], MRI_ID, UniformOutput=false);
             PARCEL_PATH = { ...
                 ''; ...
                 ''};
@@ -294,7 +287,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             setenv("PROJECT_FOLDER", "CCIR_01483")
 
-            path = fullfile("D:", "CCIR_01483", "sourcedata", "sub-eva109", "ses-20241122", "lm");
+            path = fullfile("D:", "CCIR_01483", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_50"), "ses-" + mlsiemens.SiteConfig.id("ses_60"), "lm");
             tracer = "fdg";
             taus = [15*ones(1,4) 30*ones(1,8) 60*ones(1,5) 120*ones(1,55)];
             tic
@@ -307,7 +300,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             setenv("PROJECT_FOLDER", "Laforest")
 
-            path = fullfile("D:", "Laforest", "sourcedata", "sub-002", "ses-20230123161457", "lm");
+            path = fullfile("D:", "Laforest", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_01"), "ses-" + mlsiemens.SiteConfig.id("ses_31"), "lm");
             tracer = "fdg";
             taus = [3*ones(1,23) 5*ones(1,6) 10*ones(1,8) 30*ones(1,4) 300*ones(1,11)];
             tic
@@ -320,7 +313,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             setenv("PROJECT_FOLDER", "VATDYS")
 
-            path = fullfile("D:", "VATDYS", "sourcedata", "sub-046", "ses-20240521151158", "lm");
+            path = fullfile("D:", "VATDYS", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_02"), "ses-" + mlsiemens.SiteConfig.id("ses_56"), "lm");
             tracer = "fdg";
             taus = [3*ones(1,23) 5*ones(1,6) 10*ones(1,8) 30*ones(1,4) 300*ones(1,11)];
             tic
@@ -333,7 +326,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
-            path = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108334", "ses-20241216102236", "lm");
+            path = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_43"), "ses-" + mlsiemens.SiteConfig.id("ses_62"), "lm");
             tracer = "co";
             taus = [3*ones(1,20) 5*ones(1,48)];
             tic
@@ -345,7 +338,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         function test_BMC_create_iteration_series_co(this)
             %% Iteration series on one human [15O]CO scan:  4, 8, 16 iterations, PSF on and off.
             %  Set ITERSERIES_LM_PATH to the scan's listmode folder, e.g.,
-            %  D:\CCIR_01211\sourcedata\sub-108293\ses-<yyyyMMddHHmmss>\lm-co, before running:
+            %  D:\CCIR_01211\sourcedata\sub-<sub>\ses-<yyyyMMddHHmmss>\lm-co, before running:
             %      setenv("ITERSERIES_LM_PATH", "...")
             %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
             %          ProcedureName="test_BMC_create_iteration_series_co")
@@ -379,7 +372,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             %% Short-frame series on one human [15O]water scan:  three 10-s frames at the bolus
             %  and three in the tail, each at 4, 8, 16 iterations with PSF on and off.
             %  Set SHORTSERIES_LM_PATH to the scan's listmode folder, e.g.,
-            %  D:\CCIR_01211\sourcedata\sub-108293\ses-<yyyyMMddHHmmss>\lm-ho, before running:
+            %  D:\CCIR_01211\sourcedata\sub-<sub>\ses-<yyyyMMddHHmmss>\lm-ho, before running:
             %      setenv("SHORTSERIES_LM_PATH", "...")
             %      runtests("mlsiemens_unittest.Test_JSReconBuilder_Win", ...
             %          ProcedureName="test_BMC_create_short_frame_series_ho")
@@ -424,19 +417,19 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         function test_BMC_build_co_robust(this)
             %% Addressing failed recons with brain moco making frame alignments worse.
             %
-            % "sourcedata/sub-108032/ses-20221003135003/pet/sub-108032_ses-20221003135003_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
-            % "sourcedata/sub-108183/ses-20220801102035/pet/sub-108183_ses-20220801102035_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
-            % "sourcedata/sub-108319/ses-20240930092620/pet/sub-108319_ses-20240930092620_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
-            % "sourcedata/sub-108333/ses-20240930092620/pet/sub-108333_ses-20241202091547_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
+            % "sourcedata/sub-<sub>/ses-<yyyyMMddHHmmss>/pet/sub-<sub>_ses-<yyyyMMddHHmmss>_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
+            % "sourcedata/sub-<sub>/ses-<yyyyMMddHHmmss>/pet/sub-<sub>_ses-<yyyyMMddHHmmss>_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
+            % "sourcedata/sub-<sub>/ses-<yyyyMMddHHmmss>/pet/sub-<sub>_ses-<yyyyMMddHHmmss>_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
+            % "sourcedata/sub-<sub>/ses-<yyyyMMddHHmmss>/pet/sub-<sub>_ses-<yyyyMMddHHmmss>_trc-co_proc-delay0-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz"
 
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
             subs_sess = [ ...
-                "sub-108032/ses-20221003135003", ...
-                "sub-108034/ses-20230717131839", ...
-                "sub-108121/ses-20231030133024", ...
-                "sub-108193/ses-20221123091954", ...
-                "sub-108239/ses-20220926131717"];
+                "sub-" + mlsiemens.SiteConfig.id("sub_06") + "/ses-" + mlsiemens.SiteConfig.id("ses_17"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_07") + "/ses-" + mlsiemens.SiteConfig.id("ses_47"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_13") + "/ses-" + mlsiemens.SiteConfig.id("ses_54"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_16") + "/ses-" + mlsiemens.SiteConfig.id("ses_26"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_21") + "/ses-" + mlsiemens.SiteConfig.id("ses_16")];
 
             for sidx = 1:length(subs_sess)
                 sub_ses = subs_sess(sidx);
@@ -458,8 +451,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             end
 
             % all oxygens in pos 2 & 3
-            subs = ["sub-108237", "sub-108250", "sub-108254"];
-            sess = ["ses-20221031102320", "ses-20221207095507", "ses-20221116100858"]; % first oo
+            subs = ["sub-" + mlsiemens.SiteConfig.id("sub_19"), "sub-" + mlsiemens.SiteConfig.id("sub_24"), "sub-" + mlsiemens.SiteConfig.id("sub_25")];
+            sess = ["ses-" + mlsiemens.SiteConfig.id("ses_20"), "ses-" + mlsiemens.SiteConfig.id("ses_28"), "ses-" + mlsiemens.SiteConfig.id("ses_23")]; % first oo
             for si = 1:length(subs)
                 tic
                 pwd0 = pushd(fullfile("D:\CCIR_01211\sourcedata", subs(si), sess(si), "lm"));
@@ -479,8 +472,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             cd(src_dir);
 
             mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-1082*"));
-            %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-108329"));  % test single sub
-            %mglobbed_sub_dir = fullfile(src_dir, "sub-108" + [320, 321, 322]);
+            %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-<sub>"));  % test single sub
+            %mglobbed_sub_dir = fullfile(src_dir, "sub-" + ["<sub>", "<sub>", "<sub>"]);
             for sub_dir = mglobbed_sub_dir
                 try
                     lm_dirs = mglob(fullfile(sub_dir, "ses-*", "lm"));
@@ -501,8 +494,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             cd(src_dir);
 
             mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-1082*"));
-            %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-108329"));  % test single sub
-            %mglobbed_sub_dir = fullfile(src_dir, "sub-108" + [320, 321, 322]);
+            %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-<sub>"));  % test single sub
+            %mglobbed_sub_dir = fullfile(src_dir, "sub-" + ["<sub>", "<sub>", "<sub>"]);
             for sub_dir = mglobbed_sub_dir
                 try
                     lm_dirs = mglob(fullfile(sub_dir, "ses-*", "lm"));
@@ -522,18 +515,18 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             setenv("PROJECT_FOLDER", "CCIR_01211");
 
             % from 0 & 300 sec:
-            % sub-108034/ses-20230717142218, sub-108044/ses-20220926103105, sub-108049/ses-20230717110531[*], sub-108090/ses-20231002101811, sub-108098/ses-20230329100559, 
+            % sub-<sub>/ses-<yyyyMMddHHmmss>, sub-<sub>/ses-<yyyyMMddHHmmss>, sub-<sub>/ses-<yyyyMMddHHmmss>[*], sub-<sub>/ses-<yyyyMMddHHmmss>, sub-<sub>/ses-<yyyyMMddHHmmss>, 
             % from 300 sec:  
-            % sub-108240/ses-20230821091100, sub-108259/ses-20231016101150[*], sub-108301/ses-20230828134623[*],
-            % sub-108322/ses-20240701111445[*]
+            % sub-<sub>/ses-<yyyyMMddHHmmss>, sub-<sub>/ses-<yyyyMMddHHmmss>[*], sub-<sub>/ses-<yyyyMMddHHmmss>[*],
+            % sub-<sub>/ses-<yyyyMMddHHmmss>[*]
             %
             % * are under repair
 
             subs_sess = [ ...
-                "sub-108034/ses-20230717142218", "sub-108044/ses-20220926103105", "sub-108049/ses-20230717110531", ...
-                "sub-108090/ses-20231002101811", "sub-108098/ses-20230329100559", ...
-                "sub-108240/ses-20230619101812", "sub-108259/ses-20230731151827", ...
-                "sub-108322/ses-20240422105849"];
+                "sub-" + mlsiemens.SiteConfig.id("sub_07") + "/ses-" + mlsiemens.SiteConfig.id("ses_48"), "sub-" + mlsiemens.SiteConfig.id("sub_08") + "/ses-" + mlsiemens.SiteConfig.id("ses_15"), "sub-" + mlsiemens.SiteConfig.id("sub_09") + "/ses-" + mlsiemens.SiteConfig.id("ses_46"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_11") + "/ses-" + mlsiemens.SiteConfig.id("ses_52"), "sub-" + mlsiemens.SiteConfig.id("sub_12") + "/ses-" + mlsiemens.SiteConfig.id("ses_44"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_22") + "/ses-" + mlsiemens.SiteConfig.id("ses_45"), "sub-" + mlsiemens.SiteConfig.id("sub_26") + "/ses-" + mlsiemens.SiteConfig.id("ses_49"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_37") + "/ses-" + mlsiemens.SiteConfig.id("ses_55")];
             tis = {1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2, 1:2};
 
             for sidx = 1:length(subs_sess)
@@ -555,11 +548,11 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
                 end
             end
         end
-        function test_BMC_build_fdg_108303_delay300(this)
+        function test_BMC_build_fdg_delay300(this)
 
             setenv("PROJECT_FOLDER", "CCIR_01211");
 
-            sub_ses = "sub-108303/ses-20240729114354";
+            sub_ses = "sub-" + mlsiemens.SiteConfig.id("sub_32") + "/ses-" + mlsiemens.SiteConfig.id("ses_58");
             paths = fullfile("D:", "CCIR_01211", "sourcedata", sub_ses, "lm");
             tracers = "fdg";
             taus = 300*ones(1,9);  % only 3110 sec of LM available
@@ -573,11 +566,11 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             toc
             popd(pwd0);
         end
-        function test_BMC_build_fdg_108007_delay30(this)
+        function test_BMC_build_fdg_delay30(this)
 
             setenv("PROJECT_FOLDER", "CCIR_01211");
 
-            sub_ses = "sub-108007/ses-20210219143132";
+            sub_ses = "sub-" + mlsiemens.SiteConfig.id("sub_03") + "/ses-" + mlsiemens.SiteConfig.id("ses_01");
             paths = fullfile("D:", "CCIR_01211", "sourcedata", sub_ses, "lm");
             tracers = "oo";
             taus = 20*ones(1,4);
@@ -591,11 +584,11 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             toc
             popd(pwd0);
         end
-        function test_BMC_build_ho_108021(this)
+        function test_BMC_build_ho_single(this)
             
             setenv("PROJECT_FOLDER", "CCIR_01211");
 
-            sub_ses = "sub-108021/ses-20230320142013";
+            sub_ses = "sub-" + mlsiemens.SiteConfig.id("sub_04") + "/ses-" + mlsiemens.SiteConfig.id("ses_43");
             paths = fullfile("D:", "CCIR_01211", "sourcedata", sub_ses, "lm");
             tracers = "ho";
             taus = 10*ones(1,11);
@@ -617,7 +610,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             cd(src_dir);
 
             %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-1083*"));
-            mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-108140"));  % test single sub
+            mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-" + mlsiemens.SiteConfig.id("sub_14")));  % test single sub
             for sub_dir = mglobbed_sub_dir
                 try
                     lm_dirs = mglob(fullfile(sub_dir, "ses-*", "lm"));
@@ -644,7 +637,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             cd(src_dir);
 
             %mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-1083*"));
-            mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-108140"));  % test single sub
+            mglobbed_sub_dir = mglob(fullfile(src_dir, "sub-" + mlsiemens.SiteConfig.id("sub_14")));  % test single sub
             for sub_dir = mglobbed_sub_dir
                 lm_dir = mglob(fullfile(sub_dir, "ses-*", "lm*"));  % single lm dir needed by ctor
                 assert(isfolder(lm_dir(1)))
@@ -658,12 +651,12 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
             tic
-            pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-108007");
+            pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_03"));
             for mg = mglob(fullfile("ses-*", "lm"))
                 bmc = mlsiemens.BrainMoCo2(source_lm_path=fullfile(pwd, mg));
                 bmc.build_sub();
             end
-            ls("V:\jjlee\Singularity\CCIR_01211\sourcedata\sub-108007")
+            ls("V:\jjlee\Singularity\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_03"))
             popd(pwd0);
             toc
         end
@@ -673,10 +666,10 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
             tic
-            pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-108284\ses-20230220095210\lm");
+            pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_27") + "\ses-" + mlsiemens.SiteConfig.id("ses_33") + "\lm");
             bmc = mlsiemens.BrainMoCo2(source_lm_path=pwd);
             bmc.build_sub(ses0=2, sesF=3);
-            ls("S:\Singularity\CCIR_01211\sourcedata\sub-108284")
+            ls("S:\Singularity\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_27"))
             popd(pwd0);
             toc
         end
@@ -687,7 +680,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             setenv("PROJECT_FOLDER", "CCIR_01211")
 
-            source_ses_path = "D:\CCIR_01211\sourcedata\sub-108032\ses-20221003140439";
+            source_ses_path = "D:\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_06") + "\ses-" + mlsiemens.SiteConfig.id("ses_18");
             source_lm_path = fullfile(source_ses_path, "lm-oo1");
             cd(source_lm_path);
             
@@ -729,23 +722,23 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
                 end
             end
         end
-        function test_BMC_create_crosscal_108293(this)
-            %% recon of sub-108293's cross-calibration bottle ([18F]FDG in tap water), staged by
+        function test_BMC_create_crosscal_bottle(this)
+            %% recon of sub-<sub>'s cross-calibration bottle ([18F]FDG in tap water), staged by
             %  test_BMCBuilder_build_crosscal and copied to MATTA with scp -O -r -p.
-            %  Listmode:  305 s from 2021-04-21 17:08:22.74 (CDT); e7 decay-corrects to that start.
+            %  Listmode:  305 s; e7 decay-corrects to that start.
             %  Moving averages 10 x 29 x 10 s cover 0-299 s; the static frame covers 0-300 s.
             %  Run on MATTA; ~1 h with parpool(5).
 
-            this.crosscal_recon(fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421170822", "lm"));
+            this.crosscal_recon(fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_10"), "lm"));
         end
         function test_BMC_create_crosscal_manifest(this)
             %% recon on MATTA of each phantom in env SUBS (space-separated), located through
-            %  data/crosscal_phantoms.csv, which must mark it staged; the session must already be
+            %  the site configuration's crosscal_phantoms.csv, which must mark it staged; the session must already be
             %  copied from vglab2 to D:\CCIR_01211\sourcedata.  ~1.5 h per phantom with parpool(5).
 
             subs = split(string(getenv("SUBS")))';
             subs = subs(strlength(subs) > 0);
-            this.assumeNotEmpty(subs, "set env SUBS, e.g. SUBS=108284")
+            this.assumeNotEmpty(subs, "set env SUBS, e.g. SUBS=<sub>")
             T = mlsiemens.BrainMoCoBuilder.read_crosscal_manifest();
             for s = subs
                 r = T(T.sub == s, :);
@@ -763,7 +756,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             end
 
             % calib. phantom
-            % pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-108293\ses-20210421171325\lm");
+            % pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-<sub>\ses-<yyyyMMddHHmmss>\lm");
             % tic
             % mlsiemens.BrainMoCo2.create_fdg_phantom(pwd);
             % toc
@@ -772,10 +765,10 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             % Elapsed time is ~ 2580 seconds for 5*29 moving average frames, N_PROC == 5, parpool(5).
 
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108250", "ses-20221207120651", "lm-fdg"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108254", "ses-20221116130516", "lm-fdg"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108284", "ses-20230220122457", "lm-fdg"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108306", "ses-20230227132837", "lm-fdg")];
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_24"), "ses-" + mlsiemens.SiteConfig.id("ses_30"), "lm-fdg"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_25"), "ses-" + mlsiemens.SiteConfig.id("ses_25"), "lm-fdg"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_27"), "ses-" + mlsiemens.SiteConfig.id("ses_36"), "lm-fdg"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_33"), "ses-" + mlsiemens.SiteConfig.id("ses_41"), "lm-fdg")];
             for idx = 1:length(paths)
                 apath = paths(idx);
                 pwd0 = pushd(apath);
@@ -787,14 +780,14 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
 
         function test_BMC_build_clean_co(this)
-            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-1089300", "ses-20210517103643", "lm-co");
+            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_44"), "ses-" + mlsiemens.SiteConfig.id("ses_12"), "lm-co");
             pwd0 = pushd(pth);
             bmc = mlsiemens.BrainMoCo2(source_lm_path=pth);
             bmc.build_clean(deep=true);
             popd(pwd0);
         end
         function test_BMC_build_clean_oo2(this)
-            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2");
+            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2");
             pwd0 = pushd(pth);
             bmc = mlsiemens.BrainMoCo2(source_lm_path=pth);
             for idx = [0:9,30:49]
@@ -803,12 +796,12 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             popd(pwd0);
         end
         function test_BMC_create_sub_table(this)
-            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108306", "ses-20230227115809", "lm");
+            pth = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_33"), "ses-" + mlsiemens.SiteConfig.id("ses_40"), "lm");
             bmc2 = mlsiemens.BrainMoCo2(source_lm_path=pth);
             bmc2.build_sub_table()
         end
-        function test_BMC_create_co_108300(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108300", "ses-20210517103643", "lm-co");
+        function test_BMC_create_co_alt(this)
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_30"), "ses-" + mlsiemens.SiteConfig.id("ses_12"), "lm-co");
             tracers = "co";
             taus = {10*ones(1,29)};
             pwd0 = pushd(paths);
@@ -817,8 +810,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             toc
             popd(pwd0);
         end
-        function test_BMC_create_fdg_108300(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108300", "ses-20210517114419", "lm-fdg");
+        function test_BMC_create_fdg_alt(this)
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_30"), "ses-" + mlsiemens.SiteConfig.id("ses_13"), "lm-fdg");
             tracers = "fdg";
             taus = {10*ones(1,329)};
             pwd0 = pushd(paths);
@@ -827,8 +820,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             toc
             popd(pwd0);
         end
-        function test_BMC_create_fdg_108306(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108306", "ses-20230227115809", "lm-fdg");
+        function test_BMC_create_fdg_alt2(this)
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_33"), "ses-" + mlsiemens.SiteConfig.id("ses_40"), "lm-fdg");
             tracers = "fdg";
             taus = 20*ones(1, 165);
             time_delay = 300;
@@ -842,7 +835,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             popd(pwd0);
         end
         function test_BMC_create_co(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421144815", "lm-co");
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_05"), "lm-co");
             tracers = "co";
             taus = {10*ones(1,29)};
             pwd0 = pushd(paths);
@@ -853,7 +846,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
         
         function test_BMC_create_oo(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108034", "ses-20230717131839", "lm");
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_07"), "ses-" + mlsiemens.SiteConfig.id("ses_47"), "lm");
             tracers = "oo";
             taus = {20*ones(1,4), 10*ones(1,3)};
             time_delay = [30, 0];
@@ -870,7 +863,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
 
         function test_BMC_create_ho(this)
-            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421152358", "lm-ho");
+            paths = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_07"), "lm-ho");
             tracers = "ho";
             taus = {10*ones(1,11)};
             pwd0 = pushd(paths);
@@ -881,8 +874,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
         function test_BMC_create_oo2(this)
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2"), ...                
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2")];                
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2"), ...                
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2")];                
             tracers = ["oo", "oo"]; 
             taus = {20*ones(1,4), 10*ones(1,3)}; %10*ones(1,359)};
             time_delay = [30, 0];
@@ -907,8 +900,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
         end
         function test_BMC_create_fdg(this)
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm-fdg"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm-fdg")];
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_09"), "lm-fdg"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_09"), "lm-fdg")];
             tracers = ["fdg", "fdg"];
             taus = {10*ones(1,29), 10*ones(1,329)};
             time_delay = [0, 300];
@@ -926,12 +919,12 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             
             % parpool(mlsiemens.BrainMoCo2.N_PROC)
 
-            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421144815", "lm-co"), ...
-            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421152358", "lm-ho"), ...
+            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm-co"), ...
+            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm-ho"), ...
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2"), ...                
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2")];
-                %fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm-fdg")];
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2"), ...                
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2")];
+                %fullfile("D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm-fdg")];
             tracers = ["oo", "oo"]; % "fdg", "co", "ho", 
             % 10*ones(1,29), ...
             % 10*ones(1,11), ...
@@ -953,11 +946,11 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             end
 
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421144815", "lm-co"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421150523", "lm-oo1"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421152358", "lm-ho"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm-fdg")];
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_05"), "lm-co"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_06"), "lm-oo1"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_07"), "lm-ho"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_09"), "lm-fdg")];
             tracers = ["co", "oo", "ho", "oo", "fdg"];
             taus = { ...
                 [3*ones(1,23) 5*ones(1,6) 10*ones(1,8) 30*ones(1,4)], ...
@@ -975,7 +968,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             % co
             % pwd0 = pushd(fullfile( ...
-            %     "D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421144815", "lm"));
+            %     "D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm"));
             % tic
             % mlsiemens.BrainMoCo2.create_co(pwd);
             % toc
@@ -984,7 +977,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             % Elapsed time is 3075.282301 seconds for moving average frames.
 
             % oo
-            % pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-108293\ses-20210421150523\lm");
+            % pwd0 = pushd("D:\CCIR_01211\sourcedata\sub-<sub>\ses-<yyyyMMddHHmmss>\lm");
             % tic
             % mlsiemens.BrainMoCo2.create_simple(pwd, tracer="oo");
             % toc
@@ -993,7 +986,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             % ho
             % pwd0 = pushd(fullfile( ...
-            %     "D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421152358", "lm"));
+            %     "D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm"));
             % tic
             % mlsiemens.BrainMoCo2.create_simple(pwd, tracer="ho");
             % toc
@@ -1002,7 +995,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             % oo
             % pwd0 = pushd(fullfile( ...
-            %     "D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm"));
+            %     "D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm"));
             % tic
             % mlsiemens.BrainMoCo2.create_simple(pwd, tracer="oo");
             % toc
@@ -1011,7 +1004,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             % fdg
             % pwd0 = pushd(fullfile( ...
-            %     "D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm"));
+            %     "D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm"));
             % tic
             % mlsiemens.BrainMoCo2.create_simple(pwd, tracer="fdg", ...
             %     taus=[5*ones(1,24) 20*ones(1,9) 60*ones(1,10) 300*ones(1,9)]);
@@ -1020,10 +1013,10 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             % Elapsed time is 40264.135840 seconds.
         end
         function test_BMC_repair_empty_frames(this)
-            nii = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421150523", ...
-                "sub-108293_ses-20210421150523_trc-oo_proc-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz");
-            nii1 = fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421150523", ...
-                "sub-108293_ses-20210421150523_trc-oo_proc-Conventional-createNiftiMovingAvgFrames.nii.gz");
+            nii = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_06"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_29") + "_ses-" + mlsiemens.SiteConfig.id("ses_06") + "_trc-oo_proc-BrainMoCo2-createNiftiMovingAvgFrames.nii.gz");
+            nii1 = fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_06"), ...
+                "sub-" + mlsiemens.SiteConfig.id("sub_29") + "_ses-" + mlsiemens.SiteConfig.id("ses_06") + "_trc-oo_proc-Conventional-createNiftiMovingAvgFrames.nii.gz");
             
             tic
             nii = mlsiemens.BrainMoCo2.repair_empty_frames(nii, nii1);
@@ -1032,7 +1025,7 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             nii.view
         end
         function test_build_niftis(this)
-            lm_path = "D:\CCIR_01211\sourcedata\sub-108306\ses-20230227134149\lm";
+            lm_path = "D:\CCIR_01211\sourcedata\sub-" + mlsiemens.SiteConfig.id("sub_33") + "\ses-" + mlsiemens.SiteConfig.id("ses_42") + "\lm";
             ses_path = myfileparts(lm_path);
             static_dcm_path = fullfile(ses_path, "lm-StaticBMC", "lm-BMC-LM-00-ac_mc_000_000.v-DICOM");
             dyn_dcm_path = fullfile(ses_path, "lm-DynamicBMC", "lm-BMC-LM-00-dynamic-DICOM");
@@ -1040,8 +1033,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
 
             s.dt = datetime(2023,2,27,13,41,49); % struct of LM info
             s.ct = fullfile(lm_path, "CT");
-            s.norm = fullfile(lm_path, "108306.PT.Head_CCIR_0970_FDG_(Adult).602.PET_CALIBRATION.2023.02.27.13.41.49.321000.2.0.223540099.ptd");
-            s.lm = fullfile(lm_path, "108306.PT.Head_CCIR_0970_FDG_(Adult).602.PET_LISTMODE.2023.02.27.13.41.49.321000.2.0.223540115.ptd");
+            s.norm = fullfile(lm_path, mlsiemens.SiteConfig.id("lm_file_02"));
+            s.lm = fullfile(lm_path, mlsiemens.SiteConfig.id("lm_file_03"));
             s.id = "2.0.223540115";
 
             pwd0 = pushd(pet_path);
@@ -1052,8 +1045,8 @@ classdef Test_JSReconBuilder_Win < matlab.unittest.TestCase
             popd(pwd0);
         end
         function test_createNiftiMovingAvgRepair(this)
-            sub = "sub-108293";
-            ses = "ses-20210421154248";
+            sub = "sub-" + mlsiemens.SiteConfig.id("sub_29");
+            ses = "ses-" + mlsiemens.SiteConfig.id("ses_08");
             mlsiemens.BrainMoCo2.createNiftiMovingAvgRepair(sub, ses);
         end
         function test_cumul2frames(this)

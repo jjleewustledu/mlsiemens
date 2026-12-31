@@ -73,8 +73,8 @@ classdef E7Interfile
             %
             %  Clock:  *DateTime values are the console's "GMT+00:00" times, without a "Z", because
             %  they are not true UTC during daylight saving time:  the Vision 600 console adds a
-            %  fixed 6 h to Central time (sub-108293 listmode, 2021-04-21:  DecayRefTime 17:08:22.74
-            %  CDT, header 23:08:23 "GMT"; true UTC 22:08:22).  Intervals between them are exact, so
+            %  fixed 6 h to Central time (a listmode acquired in daylight saving time:  DecayRefTime
+            %  12:00:00 CDT, header 18:00:00 "GMT"; true UTC 17:00:00).  Intervals between them are exact, so
             %  InjectionStartRelativeToStudy and DecayCorrectionReferenceRelativeToStudy (s) are the
             %  clock-independent quantities for decay arithmetic.
             %  opts.include_frame:  include FrameTimesStart, FrameDuration and counts, which
@@ -153,7 +153,7 @@ classdef E7Interfile
             %  toward the patient's Left, Anterior and Superior, as nifti_hdr() states (LAS).
             %
             %  e7 writes images in axes fixed to the gantry, not to the patient.  Measured against
-            %  console DICOM (sub-108007, 2026-12-27; a line phantom): head-first supine arrays
+            %  console DICOM (a line phantom): head-first supine arrays
             %  run Left, Posterior, Inferior, with image orientation {1,0,0,0,1,0}; feet-first
             %  supine arrays run Right, Posterior, Superior, with {-1,0,0,0,1,0}.  So
             %      f(1) = row cosine x < 0;  f(2) = column cosine y > 0;  f(3) = head first.
@@ -264,7 +264,7 @@ classdef E7Interfile
         end
 
         function v = datetime_gmt(this, date_key, time_key)
-            %% ISO 8601 text of the console's "GMT" clock, e.g., "2021-04-21T23:08:23", with no "Z"
+            %% ISO 8601 text of the console's "GMT" clock, e.g., "2000-07-01T23:08:23", with no "Z"
             %  because it is not true UTC during DST (see json_metadata); "" if absent
             d = this.str(date_key);
             t = this.str(time_key);
@@ -311,7 +311,7 @@ classdef E7Interfile
         end
 
         function dt = iso2datetime(s)
-            %% "2021-04-21T23:08:23" or with fractional seconds -> datetime, no time zone
+            %% "2000-07-01T23:08:23" or with fractional seconds -> datetime, no time zone
             tok = regexp(string(s), "^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2}(?:\.\d+)?)$", "tokens", "once");
             if isempty(tok)
                 error("mlsiemens:ValueError", "E7Interfile.iso2datetime: cannot parse %s", s)

@@ -216,7 +216,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             arguments
                 this mlsiemens.BrainMoCoBuilder
                 opts.subjects {mustBeText} = ...
-                    ["sub-108007", "sub-108238", "sub-108287", "sub-108300", "sub-108306"]
+                    "sub-" + mlsiemens.SiteConfig.ids("subs_bmc_nmaf")
                 opts.nproc double = mlsiemens.BrainMoCo2.N_PROC
             end
 
@@ -224,11 +224,11 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
                 parpool(opts.nproc)
             end
 
-            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421144815", "lm-co"), ...
-            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421152358", "lm-ho"), ...
+            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm-co"), ...
+            % fullfile("D:", "CCIR_01211", "sourcedata", "sub-<sub>", "ses-<yyyyMMddHHmmss>", "lm-ho"), ...
             paths = [ ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421154248", "lm-oo2"), ...
-                fullfile("D:", "CCIR_01211", "sourcedata", "sub-108293", "ses-20210421155709", "lm-fdg")];
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_08"), "lm-oo2"), ...
+                fullfile("D:", "CCIR_01211", "sourcedata", "sub-" + mlsiemens.SiteConfig.id("sub_29"), "ses-" + mlsiemens.SiteConfig.id("ses_09"), "lm-fdg")];
             tracers = ["oo", "fdg"]; % "co", "ho", 
             % 10*ones(1,29), ...
             % 10*ones(1,11), ...
@@ -535,7 +535,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             %  Assignment by json Modality and AcquisitionTime, within opts.slack:
             %      CT:  the earliest listmode starting at or after the CT, i.e., the scan it attenuates;
             %      PT:  the latest listmode starting at or before the reconstruction, whose frames may
-            %           begin minutes into the listmode (e.g., 17:13:25 static of a 17:08:22 listmode).
+            %           begin minutes into the listmode (e.g., a static that starts 5 min into its listmode).
             %  Niftis lacking Modality or AcquisitionTime, or without a qualifying listmode, are
             %  reported and skipped.
 
@@ -594,7 +594,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             %  opts.relink:  allow an existing link to be re-pointed to a different target.  Without
             %      it, staging that would change where lm/CT or a listmode link points is an error:
             %      a re-stage must not silently swap, e.g., the mu-map CT of a session already staged
-            %      and copied downstream (2026-11-01, sub-108284).
+            %      and copied downstream.
 
             arguments
                 this mlsiemens.BrainMoCoBuilder
@@ -644,7 +644,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
         function m = build_map_of_lm(this)
             %% m(fileprefix) := struct with
             %  fields from this.siemns_get_meta() ~ struct
-            %  ptd ~ /home/usr/jjlee/Singularity/CCIR_01211/rawdata/sub-108007/lm/108007.PT.Head_CCIR_1211_FDG_(Adult).602.PET_LISTMODE.2021.02.23.14.04.04.508000.2.0.105550091.ptd
+            %  ptd ~ /home/usr/jjlee/Singularity/CCIR_01211/rawdata/sub-<sub>/lm/<sub>.PT.<protocol>.602.PET_LISTMODE.<yyyy.MM.dd.HH.mm.ss.SSSSSS>.2.0.<n>.ptd
             %  datetime
             %  datetimestr ~ yyyyMMddHHmmss
             %  ct from this.find_ct ~ folder
@@ -694,7 +694,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
                 opts.is_dyn {mustBeTextScalar} = true
             end
 
-            % source_lm_path ~ "D:\CCIR_01211\sourcedata\sub-108306\ses-20230227134149\lm" ~ 
+            % source_lm_path ~ "D:\CCIR_01211\sourcedata\sub-<sub>\ses-<yyyyMMddHHmmss>\lm" ~ 
             % listmode staged by build_input_folders()
             source_lm_path__ = strrep(this.raw_lm_path, "raw", "source");
             sesdt8 = "ses-" + string(datetime(s.dt, Format="yyyyMMdd"));
@@ -804,7 +804,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             %      so every CT of a study ties on datetime and the default choice is arbitrary.
             %      An explicit series may be an "AC CT" (Siemens' 500-mm-FOV attenuation CT); without
             %      one, AC CTs are excluded as before and the 300-mm display CT is chosen, which crops
-            %      the couch from the mu-map (SPEC-TRACE-108293 round 12).
+            %      the couch from the mu-map (SPEC-TRACE round 12).
 
             arguments
                 this mlsiemens.BrainMoCoBuilder
@@ -1045,7 +1045,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             %  Run on vglab2 with SINGULARITY_HOME and PROJECT_FOLDER set (see get.sourcedata).
             %
             %  Args:
-            %      sub_num (text):  e.g., "108293"
+            %      sub_num (text):  e.g., "<sub>"
             %      opts.lm_folder (text):  glob of listmode export folder(s), relative to opts.visionlmdir
             %      opts.dcm_folder (text):  glob of DICOM folder(s), relative to opts.petdcmdir, or an
             %          absolute path, e.g., CT fetched from CNDA with the global cnda skill
@@ -1139,14 +1139,24 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
         end
 
         function T = read_crosscal_manifest(fqfn)
-            %% table of cross-calibration phantoms from data/crosscal_phantoms.csv, the single
-            %  source of truth for each phantom's listmode, CT series, session and status:
+            %% table of cross-calibration phantoms, the single source of truth for each phantom's
+            %  listmode, CT series, session and status:
             %  ready | staged | blocked_no_ct | blocked_no_lm.  Text columns are strings;
             %  series_pet is split on ";".
+            %
+            %  The table names subjects and sessions, so it is not tracked here.  By default it
+            %  is crosscal_phantoms.csv of the site configuration (mlsiemens.SiteConfig), and
+            %  its absence is the error "mlsiemens:SiteConfigNotFound".
+            %  data/crosscal_phantoms.example.csv shows the columns with made-up rows.
 
             arguments
-                fqfn {mustBeTextScalar} = fullfile( ...
-                    fileparts(fileparts(fileparts(mfilename("fullpath")))), "data", "crosscal_phantoms.csv")
+                fqfn {mustBeTextScalar} = ""
+            end
+            if isemptytext(fqfn)
+                fqfn = mlsiemens.SiteConfig.file("crosscal_phantoms.csv");
+            end
+            if ~isfile(fqfn)
+                error("mlsiemens:FileNotFoundError", "%s: no manifest at %s", stackstr(), fqfn)
             end
             opts = detectImportOptions(fqfn, Delimiter=",", TextType="string");
             opts = setvartype(opts, opts.VariableNames, "string");
@@ -1222,7 +1232,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             %  study time, so the filename alone cannot tell apart series acquired hours apart.
 
             arguments
-                fp {mustBeTextScalar}  % fileprefix, e.g., sub-108293_ses-20210421134537_CT_Brain-16
+                fp {mustBeTextScalar}  % fileprefix, e.g., sub-<sub>_ses-<yyyyMMddHHmmss>_CT_Brain-16
                 time_zone {mustBeTextScalar} = "local"
             end
             dt = NaT(TimeZone=time_zone);
@@ -1514,7 +1524,7 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
             end
             function folds = find_dcm_folders(fold0, series)
                 %% find all unique folders contain dicoms within fold0
-                %  e.g., /vgpool02/data2/jjlee/bmcbuilder/sub-108030/dcm/pet/108030_WMH_PET_20250915/108030_WMH_PET_20250915/scans/10-Oxygen1_Dynamic/resources/DICOM/files:
+                %  e.g., /vgpool02/data2/jjlee/bmcbuilder/sub-<sub>/dcm/pet/<session>/<session>/scans/10-Oxygen1_Dynamic/resources/DICOM/files:
 
                 series = convertStringsToChars(series);
                 dcms = glob(fullfile(fold0, '**', 'DICOM*', series, 'DICOM', '*.dcm'));
@@ -1542,35 +1552,14 @@ classdef BrainMoCoBuilder < handle & mlsystem.IHandle
         
         function s = siemens_get_meta(ptd)
             %% ptd file -> struct  
-            % s = mlsiemens.BrainMoCoBuilder.siemens_get_meta("108293.PT.Head_CCIR_1211_TriplePack_(Adult).602.PET_LISTMODE.2021.04.23.11.59.28.876000.2.0.15804242.ptd")
+            % s = mlsiemens.BrainMoCoBuilder.siemens_get_meta("<listmode>.ptd")
             %   struct with fields:
-            %         subject: [1×1 struct]
-            %         session: [1×1 struct]
-            %     acquisition: [1×1 struct]
-            %            file: [1×1 struct]
-            % s.subject
-            %   struct with fields:
-            %        label: '108293_MAG_20210421'
-            %     lastname: '108293'
-            %          sex: 'male'
-            % s.session
-            %   struct with fields:
-            %           uid: '1.3.12.2.1107.5.1.4.11009.30000021042114261176500000007'
-            %         label: 'Head^CCIR_1211_TriplePack (Adult)'
-            %           age: 1.325419200000000e+09
-            %        weight: 83.914599124500000
-            %     timestamp: '2021-04-21T13:45:36.900-05:00'
-            %      timezone: 'America/Chicago'
-            % s.acquisition
-            %   struct with fields:
-            %           uid: '1.3.12.2.1107.5.1.4.11009.30000021042114373330500000054'
-            %         label: '602 - PET Raw Data'
-            %     timestamp: '2021-04-21T15:57:09.395-05:00'
-            %      timezone: 'America/Chicago'
-            % s.file
-            %   struct with fields:
-            %     name: '1.3.12.2.1107.5.1.4.11009.30000021042114373330500000068.PT.ptd'
-            %     type: 'ptd'
+            %         subject: [1×1 struct]   label, lastname, sex
+            %         session: [1×1 struct]   uid, label, age (s), weight (kg), timestamp, timezone
+            %     acquisition: [1×1 struct]   uid, label, timestamp, timezone
+            %            file: [1×1 struct]   name, type
+            %  timestamps are ISO 8601 with a UTC offset, e.g., '<yyyy-MM-dd>T<HH:mm:ss.SSS>-05:00',
+            %  with timezone 'America/Chicago'.
 
             arguments
                 ptd {mustBeFile}
