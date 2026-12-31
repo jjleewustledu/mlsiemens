@@ -15,8 +15,8 @@ classdef Test_EcatExactHRPlus < matlab.unittest.TestCase
 
 	properties 
  		testObj 
-        unittest_home = '/data/cvl/np755/mm01-007_p7267_2008jun16/ECAT_EXACT/pet/p7267ho1_frames'
-        tracerRevision = 'p7267ho1'
+        unittest_home = ['/data/cvl/np755/' char(mlsiemens.SiteConfig.id("ecat_session_01")) '/ECAT_EXACT/pet/' char(mlsiemens.SiteConfig.id("ecat_subject_01")) 'ho1_frames']
+        tracerRevision = [char(mlsiemens.SiteConfig.id("ecat_subject_01")) 'ho1']
         pie = 5.2038
         mask
  	end 
@@ -36,7 +36,7 @@ classdef Test_EcatExactHRPlus < matlab.unittest.TestCase
             this.verifyEqual(this.testObj.time0, 43.332999999999998);
             this.verifyEqual(this.testObj.timeF, 1.613330000000000e+02);
             [~,fn,x] = fileparts(this.testObj.hdrinfoFqfilename);
-            this.verifyEqual([fn x], 'p7267ho1_g3.hdrinfo')
+            this.verifyEqual([fn x], [char(mlsiemens.SiteConfig.id("ecat_subject_01")) 'ho1_g3.hdrinfo'])
         end
         function test_pie(this)
             this.verifyEqual(this.testObj.pie, this.pie);
@@ -75,7 +75,7 @@ classdef Test_EcatExactHRPlus < matlab.unittest.TestCase
         end
         function test_header(this)
             this.verifyEqual(this.testObj.header.doseAdminDatetime, 41.333);
-            this.verifyEqual(this.testObj.header.string(1:23), 'rec p7267ho1_frames.img');
+            this.verifyEqual(this.testObj.header.string(1:23), ['rec ' char(mlsiemens.SiteConfig.id("ecat_subject_01")) 'ho1_frames.img']);
             this.verifyEqual(this.testObj.header.frame(4), 5);
             this.verifyEqual(this.testObj.header.start(4), 8); 
             this.verifyEqual(this.testObj.header.duration(4), 2);

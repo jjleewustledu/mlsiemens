@@ -30,7 +30,7 @@ classdef Test_Herscovitch1985_visit1 < matlab.unittest.TestCase
         ooPeakTime  = 3661  
         
         aif
-        crv = 'HYGLY28_9sep2016_D1.crv'
+        crv = [char(mlsiemens.SiteConfig.id("mmr_subject_01")) '_' char(mlsiemens.SiteConfig.id("mmr_date_04")) '_D1.crv']
         doseAdminDatetimeOC = datetime(2016,9,9,10,11,36) - duration(0,2,17);
         doseAdminDatetimeOO = datetime(2016,9,9,10,27,24) - duration(0,2,17);
         doseAdminDatetimeHO = datetime(2016,9,9,10,43,04) - duration(0,2,17);
@@ -56,7 +56,7 @@ classdef Test_Herscovitch1985_visit1 < matlab.unittest.TestCase
             this = this.configTracer('OO');
             twilite.OO.times = this.aif.times(this.aif.index0:this.aif.indexF);
             twilite.OO.specificActivity = this.aif.specificActivity(this.aif.index0:this.aif.indexF);
-            save(fullfile(mlraichle.StudyRegistry.instance.subjectsDir, 'HYGLY28', 'V1', 'twilite.mat'), 'twilite');
+            save(fullfile(mlraichle.StudyRegistry.instance.subjectsDir, char(mlsiemens.SiteConfig.id("mmr_subject_01")), 'V1', 'twilite.mat'), 'twilite');
         end
         function test_plotAifHO(this)
             this = this.configTracer('HO');
@@ -186,7 +186,7 @@ classdef Test_Herscovitch1985_visit1 < matlab.unittest.TestCase
             setenv('PPG', '/data/nil-bluearc/raichle/PPGdata');
             import mlraichle.*;
             studyd = StudyData;
-            sessp = fullfile(studyd.subjectsDir, 'HYGLY28', '');
+            sessp = fullfile(studyd.subjectsDir, char(mlsiemens.SiteConfig.id("mmr_subject_01")), '');
             this.sessionData = SessionData( ...
                 'studyData', studyd, 'sessionPath', sessp, ...
                 'tracer', '', 'snumber', 1, 'ac', true);

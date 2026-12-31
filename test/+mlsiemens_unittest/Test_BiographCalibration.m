@@ -72,7 +72,7 @@ classdef Test_BiographCalibration < matlab.unittest.TestCase
  	methods (TestClassSetup)
 		function setupBiographCalibration(this)
  			import mlsiemens.*;
-            this.session = mlraichle.SessionData.create('CCIR_00559/ses-E03056/FDG_DT20190523154204.000000-Converted-AC');
+            this.session = mlraichle.SessionData.create(['CCIR_00559/ses-' char(mlsiemens.SiteConfig.id("mmr_session_01")) '/FDG_DT' char(mlsiemens.SiteConfig.id("mmr_datetime_05")) '.000000-Converted-AC']);
  			this.testObj_ = BiographCalibration.createFromSession(this.session);
  		end
 	end

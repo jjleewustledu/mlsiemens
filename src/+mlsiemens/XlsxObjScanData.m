@@ -11,8 +11,8 @@ classdef XlsxObjScanData < mlio.AbstractXlsxIO & mldata.IManualMeasurements
         % this.capracHeader -> 4×4 table
         %     Var1             Var2                   Var3                   Var4    
         % _____________    _____________    _________________________    ____________
-        % 'DATE:'          '09-Sep-2016'    'PROJECT ID:'                'CCIR_00754'
-        % 'SUBJECT ID:'    'HYGLY28'        'PRINCIPLE INVESTIGATOR:'    'Arbelaez'  
+        % 'DATE:'          '<date>'    'PROJECT ID:'                'CCIR_00754'
+        % 'SUBJECT ID:'    '<sub>'        'PRINCIPLE INVESTIGATOR:'    '<investigator>'  
         % 'ISOTOPES:'      ''               'DOSES DELIVERED / mCi:'     '115.9'     
         % ''               ''               'OPERATOR:'                  'JJL'   
         
@@ -20,29 +20,29 @@ classdef XlsxObjScanData < mlio.AbstractXlsxIO & mldata.IManualMeasurements
         % this.fdg -> 38×17 table
         % TUBE       Time_Hh_mm_ss        COUNTS_Cpm    countsS_E__Cpm    ENTERED     TRACER       TIMEDRAWN_Hh_mm_ss     TIMECOUNTED_Hh_mm_ss    W_01_Kcpm    CF_Kdpm    Ge_68_Kdpm    MASSDRY_G    MASSWET_G      MASSSAMPLE_G       apertureCorrGe_68_Kdpm_G    TRUEDECAY_APERTURECORRGe_68_Kdpm_G          COMMENTS      
         % ____    ____________________    __________    ______________    _______    _________    ____________________    ____________________    _________    _______    __________    _________    _________    _________________    ________________________    __________________________________    ____________________
-        % 26      09-Sep-2016 11:37:00    '813'         NaN               false      '[18F]DG'    09-Sep-2016 12:01:02    09-Sep-2016 12:09:18      NaN          NaN           0        3.7736       4.3328                  0.5592                    0                           0                     ''                  
+        % 26      <datetime>    '813'         NaN               false      '[18F]DG'    <datetime>    <datetime>      NaN          NaN           0        3.7736       4.3328                  0.5592                    0                           0                     ''                  
         % ...
         
         oo
         % this.oo -> 4×17 table
         % TUBE       Time_Hh_mm_ss        COUNTS_Cpm    countsS_E__Cpm    ENTERED     TRACER      TIMEDRAWN_Hh_mm_ss     TIMECOUNTED_Hh_mm_ss    W_01_Kcpm    CF_Kdpm    Ge_68_Kdpm    MASSDRY_G    MASSWET_G    MassSample_G    apertureCorrGe_68_Kdpm_G    DECAY_APERTURECORRGe_68_Kdpm_G    COMMENTS
         % ____    ____________________    __________    ______________    _______    ________    ____________________    ____________________    _________    _______    __________    _________    _________    ____________    ________________________    ______________________________    ________
-        % '1'     09-Sep-2016 09:12:00    189           NaN               true       'O[15O]'    09-Sep-2016 10:23:08    09-Sep-2016 10:29:57    NaN          NaN        442.8         3.7859       5.5693       1.7834          307.050645885317            1589.89417549421                  ''      
-        % 'P1'    09-Sep-2016 10:14:00    210           NaN               true       'O[15O]'    09-Sep-2016 10:23:08    09-Sep-2016 10:34:37    NaN          NaN        21.07         3.8478       4.5595       0.7117          29.5276730836604            748.030808434861                  'Plasma'
-        % '2'     09-Sep-2016 10:44:00    224           NaN               true       'O[15O]'    09-Sep-2016 11:23:45    09-Sep-2016 11:32:10    NaN          NaN        126.3         3.8263       5.3021       1.4758          97.5833310265788            734.626175043027                  ''      
-        % 'P2'    NaT                     NaN           NaN               false      'O[15O]'    09-Sep-2016 11:23:45    09-Sep-2016 11:34:52    NaN          NaN        21.98         3.7965       4.4618       0.6653            32.81426432084             619.00902301696                  'Plasma'
+        % '1'     <datetime>    189           NaN               true       'O[15O]'    <datetime>    <datetime>    NaN          NaN        442.8         3.7859       5.5693       1.7834          307.050645885317            1589.89417549421                  ''      
+        % 'P1'    <datetime>    210           NaN               true       'O[15O]'    <datetime>    <datetime>    NaN          NaN        21.07         3.8478       4.5595       0.7117          29.5276730836604            748.030808434861                  'Plasma'
+        % '2'     <datetime>    224           NaN               true       'O[15O]'    <datetime>    <datetime>    NaN          NaN        126.3         3.8263       5.3021       1.4758          97.5833310265788            734.626175043027                  ''      
+        % 'P2'    NaT                     NaN           NaN               false      'O[15O]'    <datetime>    <datetime>    NaN          NaN        21.98         3.7965       4.4618       0.6653            32.81426432084             619.00902301696                  'Plasma'
         
         tracerAdmin       
         % this.tracerAdmin -> 7×4 table
         %              ADMINistrationTime_Hh_mm_ss    TrueAdmin_Time_Hh_mm_ss    dose_MCi    COMMENTS
         %              ___________________________    _______________________    ________    ________
-        % C[15O]       09-Sep-2016 10:11:36           09-Sep-2016 10:09:19         21        NaN     
-        % O[15O]       09-Sep-2016 10:27:24           09-Sep-2016 10:25:07         18        NaN     
-        % H2[15O]      09-Sep-2016 10:43:04           09-Sep-2016 10:40:47       20.7        NaN     
-        % C[15O]_1     09-Sep-2016 10:59:56           09-Sep-2016 10:57:39         15        NaN     
-        % O[15O]_1     09-Sep-2016 11:28:31           09-Sep-2016 11:26:14         16        NaN     
-        % H2[15O]_1    09-Sep-2016 11:43:35           09-Sep-2016 11:41:18       20.3        NaN     
-        % [18F]DG      09-Sep-2016 12:03:00           09-Sep-2016 12:00:43        4.9        NaN      
+        % C[15O]       <datetime>           <datetime>         21        NaN     
+        % O[15O]       <datetime>           <datetime>         18        NaN     
+        % H2[15O]      <datetime>           <datetime>       20.7        NaN     
+        % C[15O]_1     <datetime>           <datetime>         15        NaN     
+        % O[15O]_1     <datetime>           <datetime>         16        NaN     
+        % H2[15O]_1    <datetime>           <datetime>       20.3        NaN     
+        % [18F]DG      <datetime>           <datetime>        4.9        NaN      
         
         clocks        
         % this.clocks -> 6×1 table
@@ -59,8 +59,8 @@ classdef XlsxObjScanData < mlio.AbstractXlsxIO & mldata.IManualMeasurements
         % this.cyclotron -> 3×8 table
         %                           time_Hh_mm_ss             dose_MCi        CYCLOTRONLOTID       CYCLOTRONTIME        CyclotronActivity_MCi_ML    CyclotronVolume_ML    ExpectedDose_MCi            COMMENTS        
         %                       ______________________    ________________    ______________    ____________________    ________________________    __________________    ________________    ________________________
-        % syringe + cap dose    '09-Sep-2016 12:33:30'                3.02    'F1-090916'       09-Sep-2016 06:12:00    69.2                        0.4                   2.51974444007394    ''                      
-        % residual dose         '09-Sep-2016 12:33:30'                 0.5    ''                NaT                      NaN                        NaN                                NaN    'guessing residual dose'
+        % syringe + cap dose    '<datetime>'                3.02    '<lot>'       <datetime>    69.2                        0.4                   2.51974444007394    ''                      
+        % residual dose         '<datetime>'                 0.5    ''                NaT                      NaN                        NaN                                NaN    'guessing residual dose'
         % net dose              ''                        2.48889898928836    ''                NaT                      NaN                        NaN                                NaN    ''                      
 
         phantom
@@ -73,7 +73,7 @@ classdef XlsxObjScanData < mlio.AbstractXlsxIO & mldata.IManualMeasurements
         % this.capracCalibration -> 3×19 table
         % WELLCOUNTER       Time_Hh_mm_ss        COUNTS_Cpm    countsS_E__Cpm    ENTERED     TRACER       TIMEDRAWN_Hh_mm_ss     TIMECOUNTED_Hh_mm_ss    W_01_Kcpm    CF_Kdpm    Ge_68_Kdpm    MASSDRY_G    MASSWET_G    MassSample_G    apertureCorrGe_68_Kdpm_G    DECAY_APERTURECORRGe_68_Kdpm_G    DECAYCorrSpecificActivity_KBq_mL    S_A__S_A_OFDOSECALIB_        COMMENTS    
         % ___________    ____________________    __________    ______________    _______    _________    ____________________    ____________________    _________    _______    __________    _________    _________    ____________    ________________________    ______________________________    ________________________________    _____________________    ________________
-        % NaN            09-Sep-2016 12:45:45    266           NaN               true       '[18F]DG'    09-Sep-2016 12:31:13    09-Sep-2016 12:43:09    NaN          NaN        2977          3.8113       5.8967       2.0854          1928.97650059354            1504.106976004                    25.0684496000667                    0.183234400181105        'failed mixing?'
+        % NaN            <datetime>    266           NaN               true       '[18F]DG'    <datetime>    <datetime>    NaN          NaN        2977          3.8113       5.8967       2.0854          1928.97650059354            1504.106976004                    25.0684496000667                    0.183234400181105        'failed mixing?'
         % NaN            NaT                     NaN           NaN               false      '[18F]DG'    NaT                     NaT                     NaN          NaN         NaN             NaN          NaN            0                       NaN                       NaN                                 NaN                                  NaN        ''              
         % NaN            NaT                     NaN           NaN               false      '[18F]DG'    NaT                     NaT                     NaN          NaN         NaN             NaN          NaN            0                       NaN                       NaN                                 NaN                                  NaN        ''              
         
@@ -81,15 +81,15 @@ classdef XlsxObjScanData < mlio.AbstractXlsxIO & mldata.IManualMeasurements
         % this.twilite -> 3×11 table
         %                            TWILITE                               CathPlace_mentTime_Hh_mm_ss    EnclosedCatheterLength_Cm    VISIBLEVolume_ML     TwiliteBaseline_CoincidentCps    TwiliteLoaded_CoincidentCps    SpecificCountRate_Kcps_mL    SpecificACtivity_KBq_mL    DECAYCORRSpecificActivity_KBq_mL    S_A__S_A_OFDOSECALIB_    COMMENTS
         % _____________________________________________________________    ___________________________    _________________________    _________________    _____________________________    ___________________________    _________________________    _______________________    ________________________________    _____________________    ________
-        % 'Medex REF 536035, 152.4 cm  Ext. W/M/FLL Clamp APV = 1.1 mL'    08-Sep-2012 13:22:33           20                           0.144356955380577    91.3                             148.3                          0.394854545454546            116.60378508               116.60378508                        0.852299402589435        NaN     
-        % 'Medex'                                                          08-Sep-2012 13:22:33           20                           0.144356955380577     NaN                               NaN                                          0                       0                        NaN                                      NaN        NaN     
-        % 'Medex'                                                          08-Sep-2012 13:22:33           20                           0.144356955380577     NaN                               NaN                                          0                       0                        NaN                                      NaN        NaN     
+        % 'Medex REF 536035, 152.4 cm  Ext. W/M/FLL Clamp APV = 1.1 mL'    <datetime>           20                           0.144356955380577    91.3                             148.3                          0.394854545454546            116.60378508               116.60378508                        0.852299402589435        NaN     
+        % 'Medex'                                                          <datetime>           20                           0.144356955380577     NaN                               NaN                                          0                       0                        NaN                                      NaN        NaN     
+        % 'Medex'                                                          <datetime>           20                           0.144356955380577     NaN                               NaN                                          0                       0                        NaN                                      NaN        NaN     
 
         mMR
         % this.mMR -> 3×9 table
         %         scanStartTime_Hh_mm_ss    ROIMean_KBq_mL    ROIS_d__KBq_mL    ROIVol_Cm3    ROIPIXELS    ROIMin_KBq_mL    ROIMax_KBq_mL    DECAYCorrSpecificActivity_KBq_mL    S_A__S_A_OFDOSECALIB_
         %         ______________________    ______________    ______________    __________    _________    _____________    _____________    ________________________________    _____________________
-        % ROI1    09-Sep-2016 13:22:40      103.61            22.81             518           129746       41.14            134.8            103.533699821761                    0.756765403845334    
+        % ROI1    <datetime>      103.61            22.81             518           129746       41.14            134.8            103.533699821761                    0.756765403845334    
         % ROI2    NaT                          NaN              NaN             NaN              NaN         NaN              NaN                           0                                    0    
         % ROI3    NaT                          NaN              NaN             NaN              NaN         NaN              NaN                           0                                    0    
 
